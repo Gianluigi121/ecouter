@@ -129,7 +129,7 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 3px solid
 .episode-copy { padding: 19px 18px 16px; display: flex; min-width: 0; flex-direction: column; }
 .episode-duration { align-self: flex-end; color: #64748b; font-size: 9px; letter-spacing: .08em; font-weight: 800; }
 .episode-copy h3 { font: 500 23px/1.05 var(--font-display); letter-spacing: -.025em; margin: 15px 0 9px; }
-.episode-copy h3 span { color: var(--navy); font-style: normal; font-weight: 600; }
+.episode-copy h3 span { color: #64748b; font-style: normal; font-weight: 600; }
 .episode-copy > p { color: #64748b; font-size: 12px; line-height: 1.45; margin: 0; }
 .episode-footer { border-top: 1px solid #e2e8f0; padding-top: 13px; margin-top: auto; font-size: 10px; color: #64748b; display: flex; justify-content: space-between; gap: 8px; }
 .ready-badge { color: #1d4ed8; font-weight: 700; display: flex; gap: 4px; align-items: center; }
