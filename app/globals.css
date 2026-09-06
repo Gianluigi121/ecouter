@@ -2,6 +2,14 @@
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 
+@font-face {
+  font-family: "UnifrakturCook";
+  src: url("/fonts/UnifrakturCook-Bold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
@@ -79,7 +87,7 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 3px solid
 }
 .library-page .site-header { grid-template-columns: 1fr auto; background: rgba(255,255,255,.94); }
 .brand { border: 0; background: transparent; display: inline-flex; align-items: center; gap: 11px; width: fit-content; padding: 0; cursor: pointer; }
-.brand-mark { width: 36px; height: 36px; border-radius: 10px 10px 10px 3px; display: grid; place-items: center; padding: 0 1px 2px 0; color: #fff; background: var(--navy); box-shadow: inset 0 -3px #3b82f6; font: italic 700 23px/1 "Bodoni 72", Didot, Georgia, serif; }
+.brand-mark { width: 36px; height: 36px; border-radius: 10px 10px 10px 3px; display: grid; place-items: center; padding: 0 1px 2px 0; color: #fff; background: var(--navy); box-shadow: inset 0 -3px #3b82f6; font: 700 26px/1 "UnifrakturCook", "Old English Text MT", serif; }
 .brand-wordmark { color: var(--ink); font: 600 28px/.9 "Bodoni 72", Didot, "Iowan Old Style", Georgia, serif; letter-spacing: -.045em; }
 .brand-wordmark em { margin-left: .02em; color: var(--blue); font-style: normal; }
 .site-header nav { display: flex; gap: 34px; font-size: 14px; font-weight: 600; }
