@@ -8,7 +8,6 @@ import {
   Check,
   ChevronDown,
   Gauge,
-  Headphones,
   Languages,
   Pause,
   Play,
@@ -538,8 +537,8 @@ export default function Home() {
       <main className="library-page">
         <header className="site-header">
           <button className="brand" aria-label="Écouter! home">
-            <span className="brand-mark"><Headphones size={19} /></span>
-            <span>Écouter!</span>
+            <span className="brand-mark" aria-hidden="true">é</span>
+            <span className="brand-wordmark">Écouter<em aria-hidden="true">!</em></span>
           </button>
           <div className="privacy-pill"><span /> Private on this Mac</div>
         </header>
@@ -723,7 +722,8 @@ export default function Home() {
 
       <header className="studio-header">
         <button className="brand" onClick={() => setView('library')} aria-label="Back to library">
-          <span className="brand-mark"><Headphones size={19} /></span><span>Écouter!</span>
+          <span className="brand-mark" aria-hidden="true">é</span>
+          <span className="brand-wordmark">Écouter<em aria-hidden="true">!</em></span>
         </button>
         <button className="back-library" onClick={() => setView('library')}><ArrowLeft /> All episodes</button>
         <div className="studio-title"><strong>{episodeDisplayTitle(selectedEpisode)}</strong></div>
