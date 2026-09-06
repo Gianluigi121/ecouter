@@ -541,9 +541,6 @@ export default function Home() {
             <span className="brand-mark"><Headphones size={19} /></span>
             <span>Écouter!</span>
           </button>
-          <nav aria-label="Main navigation">
-            <a className="nav-active" href="#library">Library</a>
-          </nav>
           <div className="privacy-pill"><span /> Private on this Mac</div>
         </header>
 
@@ -563,8 +560,7 @@ export default function Home() {
 
         <section className="library-shell" id="library">
           <div className="library-heading">
-            <div><span className="section-label">YOUR LIBRARY</span><h2>Choose an episode</h2></div>
-            <p>All 199 original episodes, with their transcripts and cover art.</p>
+            <h2>Choose an episode</h2>
           </div>
           <div className="filters">
             <label className="search-field" htmlFor="episode-search">
