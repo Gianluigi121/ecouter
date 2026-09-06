@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpenText,
+  Check,
   ChevronDown,
   Gauge,
   Languages,
@@ -535,12 +536,10 @@ export default function Home() {
     return (
       <main className="library-page">
         <header className="site-header">
-          <div className="site-header__inner">
-            <button className="brand" aria-label="Écouter! home">
-              <span className="brand-wordmark">Écouter<em aria-hidden="true">!</em></span>
-            </button>
-            <div className="privacy-pill"><span /> Private on this Mac</div>
-          </div>
+          <button className="brand" aria-label="Écouter! home">
+            <span className="brand-wordmark">Écouter<em aria-hidden="true">!</em></span>
+          </button>
+          <div className="privacy-pill"><span /> Private on this Mac</div>
         </header>
 
         <section className="library-hero" aria-labelledby="featured-episode-title">
@@ -558,144 +557,137 @@ export default function Home() {
         </section>
 
         <section className="library-shell" id="library">
-          <div className="library-catalog">
-            <aside className="filter-rail" aria-label="Episode filters">
-              <p className="learner-note">
-                Episodes become progressively more challenging. New learners can start
-                with the oldest and work their way forward.
-              </p>
-              <label className="search-field" htmlFor="episode-search">
-                <Input
-                  id="episode-search"
-                  value={query}
-                  onChange={(event) => {
-                    setQuery(event.target.value);
-                    setCurrentPage(1);
-                  }}
-                  placeholder="Search"
-                  aria-label="Search episodes"
-                />
-                <Search size={17} />
-              </label>
-              <div className="filter-group">
-                <strong>Thématique</strong>
-                <label className="select-field">
-                  <span className="sr-only">Episode theme</span>
-                  <select
-                    value={theme}
-                    onChange={(event) => {
-                      setTheme(event.target.value);
-                      setCurrentPage(1);
-                    }}
-                    aria-label="Filter by theme"
-                  >
-                    <option value="all">Toutes les thématiques</option>
-                    {themeRules.map(([themeName]) => (
-                      <option key={themeName} value={themeName}>{themeName}</option>
-                    ))}
-                  </select>
-                  <ChevronDown size={17} />
-                </label>
-              </div>
-            </aside>
-
-            <div className="episodes-area">
-              <div className="catalog-toolbar">
-                <label className="select-field order-field">
-                  <span className="sr-only">Episode order</span>
-                  <select
-                    value={order}
-                    onChange={(event) => {
-                      setOrder(event.target.value as 'newest' | 'oldest');
-                      setCurrentPage(1);
-                    }}
-                  >
-                    <option value="newest">Newest first</option>
-                    <option value="oldest">Oldest first</option>
-                  </select>
-                  <ChevronDown size={17} />
-                </label>
-              </div>
-
-              <div className="episode-grid">
-                {paginatedEpisodes.map((episode) => (
-                  <button
-                    type="button"
-                    key={episode.number}
-                    className="episode-card episode-card--ready"
-                    onClick={() => void openEpisode(episode)}
-                  >
-                    <Cover episode={episode} />
-                    <div className="episode-copy">
-                      <h3><span>#{episode.number}</span> {episode.title}</h3>
-                      <div className="episode-footer">
-                        <span className="episode-topic">{episode.topic}</span>
-                        <span>{loadingEpisode === episode.number ? 'Opening…' : episode.duration}</span>
-                      </div>
-                    </div>
-                  </button>
-                ))}
-              </div>
-              {filteredEpisodes.length > 0 && (
-                <div className="pagination-shell">
-                  <p className="pagination-meta">
-                    Page <strong>{activePage}</strong> of {totalPages}
-                    <span>·</span>
-                    Episodes {pageStart + 1}–{Math.min(pageStart + episodesPerPage, filteredEpisodes.length)} of {filteredEpisodes.length}
-                  </p>
-                  <Pagination className="episode-pagination">
-                    <PaginationContent>
-                      <PaginationItem>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => goToPage(activePage - 1)}
-                          disabled={activePage === 1}
-                          aria-label="Go to previous page"
-                        >
-                          <ArrowLeft />
-                        </Button>
-                      </PaginationItem>
-                      {paginationPages(activePage, totalPages).map((page, index) => (
-                        page === 'ellipsis' ? (
-                          <PaginationItem key={`ellipsis-${index}`}>
-                            <PaginationEllipsis />
-                          </PaginationItem>
-                        ) : (
-                          <PaginationItem key={page}>
-                            <Button
-                              variant={page === activePage ? 'default' : 'ghost'}
-                              size="icon"
-                              className={page === activePage ? 'pagination-current' : undefined}
-                              onClick={() => goToPage(page)}
-                              aria-label={`Go to page ${page}`}
-                              aria-current={page === activePage ? 'page' : undefined}
-                            >
-                              {page}
-                            </Button>
-                          </PaginationItem>
-                        )
-                      ))}
-                      <PaginationItem>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => goToPage(activePage + 1)}
-                          disabled={activePage === totalPages}
-                          aria-label="Go to next page"
-                        >
-                          <ArrowRight />
-                        </Button>
-                      </PaginationItem>
-                    </PaginationContent>
-                  </Pagination>
-                </div>
-              )}
-              {filteredEpisodes.length === 0 && (
-                <div className="empty-state"><Search /><h3>No episodes match that search.</h3><button onClick={() => { setQuery(''); setCurrentPage(1); }}>Clear search</button></div>
-              )}
-            </div>
+          <div className="library-heading">
+            <h2>Choose an episode</h2>
           </div>
+          <div className="filters">
+            <label className="search-field" htmlFor="episode-search">
+              <Search size={18} />
+              <Input
+                id="episode-search"
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setCurrentPage(1);
+                }}
+                placeholder="Search by title or episode number"
+                aria-label="Search episodes"
+              />
+            </label>
+            <label className="select-field">
+              <span className="sr-only">Episode theme</span>
+              <select
+                value={theme}
+                onChange={(event) => {
+                  setTheme(event.target.value);
+                  setCurrentPage(1);
+                }}
+                aria-label="Filter by theme"
+              >
+                <option value="all">All themes</option>
+                {themeRules.map(([themeName]) => (
+                  <option key={themeName} value={themeName}>{themeName}</option>
+                ))}
+              </select>
+              <ChevronDown size={17} />
+            </label>
+            <label className="select-field">
+              <span className="sr-only">Episode order</span>
+              <select
+                value={order}
+                onChange={(event) => {
+                  setOrder(event.target.value as 'newest' | 'oldest');
+                  setCurrentPage(1);
+                }}
+              >
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+              </select>
+              <ChevronDown size={17} />
+            </label>
+          </div>
+
+          <div className="episode-grid">
+            {paginatedEpisodes.map((episode) => (
+              <button
+                type="button"
+                key={episode.number}
+                className="episode-card episode-card--ready"
+                onClick={() => void openEpisode(episode)}
+              >
+                <Cover episode={episode} />
+                <div className="episode-copy">
+                  <div className="episode-duration">{episode.duration}</div>
+                  <h3><span>#{episode.number}</span> {episode.title}</h3>
+                  <p>{episode.subtitle}</p>
+                  <div className="episode-footer">
+                    <span>{episode.topic}</span>
+                    <span className="ready-badge">
+                      {loadingEpisode === episode.number ? 'Opening…' : <><Check size={12} /> Ready</>}
+                    </span>
+                  </div>
+                </div>
+              </button>
+            ))}
+          </div>
+          {filteredEpisodes.length > 0 && (
+            <div className="pagination-shell">
+              <p className="pagination-meta">
+                Page <strong>{activePage}</strong> of {totalPages}
+                <span>·</span>
+                Episodes {pageStart + 1}–{Math.min(pageStart + episodesPerPage, filteredEpisodes.length)} of {filteredEpisodes.length}
+              </p>
+              <Pagination className="episode-pagination">
+                <PaginationContent>
+                  <PaginationItem>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => goToPage(activePage - 1)}
+                      disabled={activePage === 1}
+                      aria-label="Go to previous page"
+                    >
+                      <ArrowLeft />
+                    </Button>
+                  </PaginationItem>
+                  {paginationPages(activePage, totalPages).map((page, index) => (
+                    page === 'ellipsis' ? (
+                      <PaginationItem key={`ellipsis-${index}`}>
+                        <PaginationEllipsis />
+                      </PaginationItem>
+                    ) : (
+                      <PaginationItem key={page}>
+                        <Button
+                          variant={page === activePage ? 'default' : 'ghost'}
+                          size="icon"
+                          className={page === activePage ? 'pagination-current' : undefined}
+                          onClick={() => goToPage(page)}
+                          aria-label={`Go to page ${page}`}
+                          aria-current={page === activePage ? 'page' : undefined}
+                        >
+                          {page}
+                        </Button>
+                      </PaginationItem>
+                    )
+                  ))}
+                  <PaginationItem>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => goToPage(activePage + 1)}
+                      disabled={activePage === totalPages}
+                      aria-label="Go to next page"
+                    >
+                      <ArrowRight />
+                    </Button>
+                  </PaginationItem>
+                </PaginationContent>
+              </Pagination>
+            </div>
+          )}
+          {filteredEpisodes.length === 0 && (
+            <div className="empty-state"><Search /><h3>No episodes match that search.</h3><button onClick={() => { setQuery(''); setCurrentPage(1); }}>Clear search</button></div>
+          )}
         </section>
 
 
