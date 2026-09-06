@@ -1,0 +1,364 @@
+{
+  "episode": 18,
+  "duration": 1755.232,
+  "segments": [
+    {
+      "french": "Salut tout le monde et bienvenue pour ce 18ème épisode du Cottongue Podcast.",
+      "id": "p01",
+      "start": 0,
+      "end": 15,
+      "english": "Hi everyone, and welcome to this eighteenth episode of the Cottongue Podcast."
+    },
+    {
+      "french": "Alors quoi de neuf depuis la semaine dernière ? Tout va bien chez vous ? J’espère que oui et que vous avez le temps de faire du français même pendant les vacances.",
+      "id": "p02",
+      "start": 15,
+      "end": 28,
+      "english": "So, what’s new since last week? Is everything going well for you? I hope so, and that you have time to study French even during the holidays."
+    },
+    {
+      "french": "En tout cas si vous m’écoutez maintenant, ça veut dire que vous avez un peu de temps de libre. Et je suis très content que vous profitiez de ce temps libre pour écouter mon podcast. Ça me fait très plaisir de vous aider à améliorer votre compréhension du français. D’ailleurs, n’oubliez pas que les transcriptions de tous mes podcasts sont sur mon site internet innerfrench.com. Pour y accéder, il faut juste s’enregistrer et c’est totalement gratuit.",
+      "id": "p03",
+      "start": 28,
+      "end": 65,
+      "english": "In any case, if you’re listening to me now, that means you have a little free time. And I’m very happy that you’re using this free time to listen to my podcast. It gives me great pleasure to help you improve your understanding of French. By the way, don’t forget that the transcripts of all my podcasts are on my website, innerfrench.com. To access them, you just need to register, and it’s completely free."
+    },
+    {
+      "french": "Je pense que c’est bien d’écouter une première fois le podcast sans la transcription, pour voir ce qu’on est capable de comprendre, et ensuite une deuxième fois avec la transcription s’il y a des choses que vous ne comprenez pas. En plus, vous pouvez aussi utiliser la transcription pour travailler votre prononciation, pour vous entraîner à bien prononcer les mots.",
+      "id": "p04",
+      "start": 65,
+      "end": 96,
+      "english": "I think it’s good to listen to the podcast once without the transcript, to see what you’re able to understand, and then a second time with the transcript if there are things you don’t understand. You can also use the transcript to work on your pronunciation and practise pronouncing the words correctly."
+    },
+    {
+      "french": "Je vous rappelle aussi qu’il y a une page Facebook InnerFrench sur laquelle je partage plein de choses intéressantes sur la culture française, les films, la musique, etc. Donc si vous cherchez de l’inspiration, allez faire un tour sur ma page Facebook et je suis sûr que vous trouverez des choses qui vous plairont !",
+      "id": "p05",
+      "start": 96,
+      "end": 123,
+      "english": "I’d also like to remind you that there is an InnerFrench Facebook page where I share lots of interesting things about French culture, films, music, and so on. So if you’re looking for inspiration, take a look at my Facebook page, and I’m sure you’ll find things you like!"
+    },
+    {
+      "french": "Mais pour le moment, je vous propose de passer à notre sujet du jour.",
+      "id": "p06",
+      "start": 123,
+      "end": 129,
+      "english": "But for now, I suggest we move on to today’s topic."
+    },
+    {
+      "french": "J’imagine que vous connaissez tous l’entreprise Uber. Mais si, vous savez, c’est cette entreprise américaine qui a bouleversé le marché des taxis. « Bouleverser » ça signifie « changer totalement quelque chose, le modifier radicalement ». Alors oui, c’est une entreprise américaine mais on prononce le nom à la française « Uber » et pas « Uber ». Je sais que c’est très drôle pour nos amis anglophones.",
+      "id": "p07",
+      "start": 129,
+      "end": 167,
+      "english": "I imagine you all know the company Uber. Of course—you know, it’s the American company that turned the taxi market upside down. “Bouleverser” means to change something completely, to alter it radically. So yes, it’s an American company, but in French we pronounce the name “Uber,” not the English way. I know that’s very funny for our English-speaking friends."
+    },
+    {
+      "french": "Personnellement j’ai commencé à utiliser Uber il y a quelques années. Au début, je trouvais ça génial ! Avant je ne prenais pas souvent le taxi mais avec Uber c’était tellement facile que j’ai commencé à l’utiliser de plus en plus.",
+      "id": "p08",
+      "start": 167,
+      "end": 187,
+      "english": "Personally, I started using Uber a few years ago. At first, I thought it was great! I didn’t use taxis very often before, but Uber was so easy that I started using it more and more."
+    },
+    {
+      "french": "De temps en temps, j’aime bien discuter avec les chauffeurs (c’est la personne qui conduit la voiture) car ils ont souvent de bonnes histoires. Mais ça m’intéressait aussi de savoir s’ils étaient contents de travailler pour Uber et pas pour une entreprise de taxi traditionnelle. Et là, j’ai appris des choses assez surprenantes sur les conditions de travail. À ce moment-là, les médias se sont mis à beaucoup parler d’Uber, de son modèle économique, et du fait que l’entreprise ne respectait pas toujours la loi. J’ai lu pas mal de choses sur leur business model, leurs pratiques, et j’ai décidé de ne plus utiliser cette application.",
+      "id": "p09",
+      "start": 187,
+      "end": 244,
+      "english": "From time to time, I like chatting with the drivers—the person who drives the car—because they often have good stories. But I was also interested in finding out whether they were happy working for Uber rather than for a traditional taxi company. That’s when I learned some rather surprising things about the working conditions. Around that time, the media began talking a lot about Uber, its business model, and the fact that the company did not always obey the law. I read quite a lot about its business model and practices, and I decided to stop using the app."
+    },
+    {
+      "french": "Vous voulez savoir pourquoi ? Alors ne bougez pas, je vous le dirai dans la suite de ce podcast.",
+      "id": "p10",
+      "start": 244,
+      "end": 260,
+      "english": "Do you want to know why? Then stay right where you are, and I’ll tell you in the rest of this podcast."
+    },
+    {
+      "french": "Pour commencer, on va revenir un peu aux origines d’Uber, à la création de l’entreprise. Il s’agit d’une entreprise qui a été créée en 2009. Les fondateurs ont eu l’idée de créer un service de chauffeurs privés parce qu’il avait remarqué que dans beaucoup de villes, comme Paris et San Francisco, il y avait un manque de taxis. On devait parfois attendre longtemps avant de trouver un taxi libre, et parfois quand il y avait de grands évènements (des concerts, des conférences), c’était même impossible.",
+      "id": "p11",
+      "start": 260,
+      "end": 309,
+      "english": "To begin, we’ll go back to Uber’s origins and the company’s creation. It is a company that was founded in 2009. The founders had the idea of creating a private-driver service because they had noticed that many cities, such as Paris and San Francisco, had a shortage of taxis. Sometimes you had to wait a long time before finding an available taxi, and during major events such as concerts or conferences, it could even be impossible."
+    },
+    {
+      "french": "Mais l’idée vraiment intelligente dans cette histoire, c’est que les fondateurs n’ont pas décidé de créer une entreprise traditionnelle, avec leurs propres chauffeurs. Non, au lieu de faire ça, ils ont créé une application.",
+      "id": "p12",
+      "start": 309,
+      "end": 328,
+      "english": "But the really clever idea in this story is that the founders did not decide to create a traditional company with their own drivers. Instead, they created an app."
+    },
+    {
+      "french": "J’imagine que vous avez sûrement déjà utilisé cette application. Elle fonctionne comme une plateforme où se rencontrent une demande (un client qui cherche un taxi) et une offre (un chauffeur de taxi proche et disponible). Cette plateforme est très efficace, parce qu’il y a beaucoup de chauffeurs disponibles. Autrement dit, les clients ne doivent pas attendre longtemps et les prix sont plutôt bas.",
+      "id": "p13",
+      "start": 328,
+      "end": 363,
+      "english": "I imagine you have probably already used this app. It works like a platform where demand—a customer looking for a taxi—meets supply—a nearby, available taxi driver. This platform is very efficient because many drivers are available. In other words, customers do not have to wait long, and prices are fairly low."
+    },
+    {
+      "french": "Cette idée a pu se réaliser parce que toutes les conditions étaient réunies. En particulier, les conditions technologiques. Pour qu’une entreprise comme Uber fonctionne, il fallait que tout le monde ait un smartphone. Sans smartphone, impossible d’utiliser l’application donc impossible de profiter du service d’Uber.",
+      "id": "p14",
+      "start": 363,
+      "end": 392,
+      "english": "This idea became possible because all the necessary conditions were in place, especially the technological conditions. For a company like Uber to work, everyone needed to have a smartphone. Without a smartphone, it would be impossible to use the app and therefore impossible to use Uber’s service."
+    },
+    {
+      "french": "Avec les smartphones, internet et le GPS, toutes les ressources sont accessibles en temps réel et en permanence. La plateforme sait combien il y a de clients potentiels et de chauffeurs disponibles. Elle peut donc adapter le prix en temps réel, soit pour attirer de nouveaux clients soit pour motiver des chauffeurs à travailler.",
+      "id": "p15",
+      "start": 392,
+      "end": 423,
+      "english": "With smartphones, the internet, and GPS, all resources are accessible in real time and at all times. The platform knows how many potential customers and available drivers there are. It can therefore adjust the price in real time, either to attract new customers or to encourage drivers to work."
+    },
+    {
+      "french": "Ensuite, Uber gagne de l’argent grâce à des commissions. Autrement dit, ils prennent un pourcentage sur chaque course de taxi, sur chaque transaction. Il me semble que cette commission est d’environ 25%. Ça signifie que quand vous prenez Uber, 25% du prix va à l’entreprise, et le reste au chauffeur. Mais j’ai lu qu’en réalité la commission totale d’Uber est encore plus élevée que ça.",
+      "id": "p16",
+      "start": 423,
+      "end": 462,
+      "english": "Next, Uber makes money through commissions. In other words, it takes a percentage of every taxi ride, every transaction. I believe this commission is around 25%. That means that when you take an Uber, 25% of the price goes to the company and the rest goes to the driver. But I’ve read that Uber’s total commission is actually even higher than that."
+    },
+    {
+      "french": "L’argent qu’Uber gagnent, ils le dépensent surtout dans le marketing avec la publicité, mais aussi dans le développement d’autres services comme la livraison de nourriture par exemple. Comme l’entreprise n’emploie pas ses chauffeurs, évidemment ça lui coûte moins cher !",
+      "id": "p17",
+      "start": 462,
+      "end": 485,
+      "english": "Uber spends the money it earns mainly on marketing and advertising, but also on developing other services, such as food delivery. Since the company does not employ its drivers, it obviously costs the company less!"
+    },
+    {
+      "french": "On peut dire que l’arrivée d’Uber sur le marché a eu des effets positifs. Avant Uber, il n’y avait pas vraiment d’application pour les taxis. Il fallait appeler un numéro de téléphone pour commander un taxi. Maintenant, toutes les entreprises de taxis ont une application qui ressemble à celle d’Uber. Et c’est beaucoup plus pratique ! On sait plus ou moins combien la course va nous coûter, combien nous allons payer, au moment où on commande le taxi. On peut suivre sur une carte l’itinéraire de taxi, donc les chauffeurs ne peuvent plus arnaquer les clients ! Arnaquer, c’est un verbe qui signifie « abuser la confiance d’une personne pour lui prendre de l’argent ». Par exemple, parfois vous recevez des emails qui vous disent que vous avez gagné de l’argent et que vous devez donner vos informations bancaires pour le recevoir. Ça, c’est une arnaque ! Avant, certains chauffeurs de taxi (une minorité bien sûr) prenaient des itinéraires plus longs pour que le client paye plus. Maintenant c’est impossible car ce sont les applications qui choisissent le meilleur itinéraire et le chauffeur doit le respecter. C’est aussi plus facile de payer car notre carte bancaire est enregistrée dans l’application, donc le paiement est automatique. On n’a pas besoin d’avoir du liquide (c’est-à-dire du cash) sur nous.",
+      "id": "p18",
+      "start": 485,
+      "end": 603,
+      "english": "You could say that Uber’s arrival on the market has had positive effects. Before Uber, there were not really any taxi apps. You had to call a phone number to order a taxi. Now, every taxi company has an app that resembles Uber’s, and it’s much more convenient! When we order the taxi, we know more or less how much the ride will cost. We can follow the taxi’s route on a map, so drivers can no longer scam customers! “Arnaquer” is a verb that means abusing someone’s trust in order to take their money. For example, sometimes you receive emails saying that you have won money and need to provide your banking details to receive it. That’s a scam! In the past, some taxi drivers—a minority, of course—took longer routes so the customer would pay more. Now that is impossible because the apps choose the best route and the driver must follow it. Paying is also easier because our bank card is stored in the app, so payment is automatic. We don’t need to carry cash."
+    },
+    {
+      "french": "Certaines personnes trouvent aussi que les chauffeurs Uber sont plus sympas et polis que les chauffeurs de taxis normaux, surtout à Paris ! À Paris, les chauffeurs de taxi avaient mauvaise réputation, les gens disaient qu’ils étaient malpolis. Mais face à la concurrence d’Uber, certains chauffeurs ont commencé à changer d’attitude pour être plus gentils et professionnels.",
+      "id": "p19",
+      "start": 603,
+      "end": 635,
+      "english": "Some people also think that Uber drivers are friendlier and more polite than regular taxi drivers, especially in Paris! Paris taxi drivers had a bad reputation; people said they were rude. But faced with competition from Uber, some drivers began changing their attitude to be friendlier and more professional."
+    },
+    {
+      "french": "Autrement dit, l’arrivée d’Uber a poussé les autres entreprises à innover et à améliorer leur service.",
+      "id": "p20",
+      "start": 635,
+      "end": 646,
+      "english": "In other words, Uber’s arrival pushed other companies to innovate and improve their service."
+    },
+    {
+      "french": "Un autre effet positif, c’est celui qui concerne la disponibilité des taxis. Maintenant, il est très rare de ne pas trouver de taxis ou d’attendre longtemps pour en obtenir un. Quand j’étais à Paris, il y a quelques semaines, j’ai vraiment vu la différence. Avant, le soir on devait parfois attendre 10 ou 15 minutes pour trouver un taxi. Maintenant, on n’attend jamais plus de 3-5 minutes, même quand c’est tard la nuit.",
+      "id": "p21",
+      "start": 646,
+      "end": 685,
+      "english": "Another positive effect concerns taxi availability. Now, it is very rare not to find a taxi or to wait a long time for one. When I was in Paris a few weeks ago, I really noticed the difference. In the past, we sometimes had to wait ten or fifteen minutes to find a taxi in the evening. Now, we never wait more than three to five minutes, even late at night."
+    },
+    {
+      "french": "Mais Uber ne profite pas seulement aux consommateurs, elle profite aussi à l’économie parce qu’elle a augmenté la taille du marché. Comme les prix ont baissé, il y a de nouvelles personnes qui ont commencé à prendre le taxi (alors qu’avant elles ne le prenaient jamais, un peu comme moi par exemple). Donc ça, c’est plutôt bon pour le secteur car il y a plus de clients.",
+      "id": "p22",
+      "start": 685,
+      "end": 717,
+      "english": "But Uber does not benefit only consumers; it also benefits the economy because it has increased the size of the market. Since prices have fallen, new people have started taking taxis even though they never did before—a bit like me, for example. So that is fairly good for the sector because there are more customers."
+    },
+    {
+      "french": "D’un autre côté, peut-être que ces nouveaux clients sont des personnes qui prenaient les transports en commun. Donc ça, c’est plutôt mauvais pour l’environnement. Si les personnes prennent des taxis au lieu de prendre les transports en commun, ça crée plus de pollution.",
+      "id": "p23",
+      "start": 717,
+      "end": 738,
+      "english": "On the other hand, perhaps these new customers are people who used to take public transportation. In that case, it is rather bad for the environment. If people take taxis instead of public transportation, it creates more pollution."
+    },
+    {
+      "french": "Enfin, certains économistes disent aussi qu’Uber a fait baisser le chômage, autrement dit il y a moins de personnes qui cherchent du travail. En France, dans les banlieues (les banlieues, ce sont les quartiers difficiles où il y a beaucoup de pauvreté), les jeunes ne peuvent pas trouver de travail. Il y a un grand chômage dans ces quartiers. Avec Uber, ces jeunes peuvent devenir chauffeurs et gagner de l’argent. Il faut juste qu’ils aient le permis de conduire, un smartphone et une voiture. Ils n’ont pas besoin de diplôme ni d’expérience. Donc pour eux, c’est plus facile.",
+      "id": "p24",
+      "start": 738,
+      "end": 792,
+      "english": "Finally, some economists also say that Uber has reduced unemployment—in other words, fewer people are looking for work. In France, young people in the suburbs—the disadvantaged neighbourhoods where there is a lot of poverty—cannot find work. Unemployment is high in those neighbourhoods. With Uber, these young people can become drivers and earn money. They only need a driver’s licence, a smartphone, and a car. They do not need a degree or experience, so it is easier for them."
+    },
+    {
+      "french": "Maintenant, vous avez compris qu’Uber a bouleversé le marché des taxis parce qu’ils ont inventé un nouveau business model pour permettre à tout le monde de devenir chauffeur. Grâce à ce modèle et à leur application, ils ont beaucoup fait baisser les prix. Et quand les prix baissent, le consommateur est content.",
+      "id": "p25",
+      "start": 792,
+      "end": 818,
+      "english": "You now understand that Uber turned the taxi market upside down because it invented a new business model that allows anyone to become a driver. Thanks to this model and its app, Uber drove prices down significantly. And when prices fall, consumers are happy."
+    },
+    {
+      "french": "Mais derrière cette baisse des prix, il y a aussi des tas de conséquences négatives. « Des tas de » ça signifie « beaucoup de ». Par exemple : j’ai des tas de problèmes en ce moment, ou il y a des tas de bons films au cinéma.",
+      "id": "p26",
+      "start": 818,
+      "end": 838,
+      "english": "But behind this drop in prices, there are also lots of negative consequences. “Des tas de” means “a lot of.” For example: I have lots of problems at the moment, or there are lots of good films at the cinema."
+    },
+    {
+      "french": "Ces conséquences négatives, elles ne concernent pas seulement les entreprises de taxi traditionnelles, elles nous concernent tous. Peut-être que vous, vous ne travaillez pas pour une entreprise de taxi et que vous ne prenez même pas le taxi. Mais le développement d’Uber peut vous toucher aussi. Pourquoi ? Tout simplement parce que leur business model est en train de se répandre à l’ensemble de l’économie, il se propage dans tous les secteurs. Dans le secteur de l’hôtellerie avec Airbnb, la livraison de nourriture, les banques et même les avocats. Donc peut-être que votre entreprise aussi aura bientôt de nouveaux concurrents. Ou peut-être que votre directeur vous demandera d’accepter les mêmes conditions de travail que les chauffeurs d’Uber pour rester compétitifs.",
+      "id": "p27",
+      "start": 838,
+      "end": 907,
+      "english": "These negative consequences do not concern only traditional taxi companies; they concern all of us. Perhaps you do not work for a taxi company and do not even take taxis. But Uber’s development can affect you too. Why? Quite simply because its business model is spreading throughout the economy, into every sector: hotels with Airbnb, food delivery, banking, and even lawyers. So perhaps your company will soon have new competitors too. Or perhaps your manager will ask you to accept the same working conditions as Uber drivers in order to remain competitive."
+    },
+    {
+      "french": "Alors maintenant, nous allons parler de ce phénomène qu’on appelle « l’ubérisation » de l’économie, et nous allons voir comment concrètement ce nouveau modèle peut changer le monde du travail.",
+      "id": "p28",
+      "start": 907,
+      "end": 928,
+      "english": "Now we’re going to discuss the phenomenon known as the “Uberisation” of the economy, and we’ll see specifically how this new model can change the world of work."
+    },
+    {
+      "french": "Quand on travaille pour Uber on est libre de choisir combien d’heures on veut travailler et quand. C’est plutôt flexible, ça offre une certaine indépendance aux chauffeurs. Dans ses publicités, Uber dit que ses chauffeurs peuvent bien gagner leur vie (« gagner sa vie », ça veut dire gagner de l’argent grâce à son travail). Mais en réalité, c’est une autre histoire. Je vous propose d’écouter une interview d’un chauffeur Uber de Nice pour voir ce qu’il pense des conditions de travail.",
+      "id": "p29",
+      "start": 928,
+      "end": 996,
+      "english": "When you work for Uber, you are free to choose how many hours you want to work and when. It is fairly flexible and offers drivers a certain amount of independence. In its advertising, Uber says that its drivers can earn a good living—“gagner sa vie” means earning money through your work. But in reality, it is another story. I suggest listening to an interview with an Uber driver from Nice to hear what he thinks about the working conditions."
+    },
+    {
+      "french": "La première chose qu’il explique, c’est qu’il doit beaucoup travailler pour être rentable. Être rentable, ça veut dire « faire des bénéfices ». C’est difficile pour lui d’être rentable, parce qu’il doit louer sa voiture (louer, c’est quand on paye pour utiliser une chose, par exemple une voiture ou un appartement, sans l’acheter).",
+      "id": "p30",
+      "start": 996,
+      "end": 1023,
+      "english": "The first thing he explains is that he has to work a lot to make a profit. “Être rentable” means to be profitable. It is difficult for him to make a profit because he has to rent his car—renting means paying to use something, such as a car or an apartment, without buying it."
+    },
+    {
+      "french": "Donc chaque mois, il doit payer 1100€ de location pour avoir une voiture. Et il a plein d’autres dépenses en plus comme l’essence, le nettoyage de la voiture, etc. Alors il faut travailler beaucoup si on veut gagner assez d’argent. Et si on veut gagner plus, il faut travailler quand il y a moins de chauffeurs, par exemple tard la nuit, et pas quand c’est plus pratique pour nous.",
+      "id": "p31",
+      "start": 1023,
+      "end": 1059,
+      "english": "So every month, he has to pay €1,100 to rent a car. He has many other expenses as well, such as fuel and cleaning the car. You therefore have to work a lot if you want to earn enough money. And if you want to earn more, you have to work when fewer drivers are available, such as late at night, rather than when it is most convenient for you."
+    },
+    {
+      "french": "Pour pouvoir gagner de l’argent, il y a des chauffeurs qui travaillent trois jours sans dormir. Vous imaginez la sécurité, ces situations sont très dangereuses, pour le chauffeur mais aussi pour les passagers !",
+      "id": "p32",
+      "start": 1059,
+      "end": 1077,
+      "english": "To make money, some drivers work for three days without sleeping. Imagine the safety risk: these situations are very dangerous, both for the driver and for the passengers!"
+    },
+    {
+      "french": "En plus, ça devient de plus en plus difficile pour les chauffeurs, car il y a de plus en plus de concurrence (plus de chauffeurs, plus d’entreprises comme Uber), et ça, évidemment, ça fait encore baisser les prix et donc les salaires des chauffeurs.",
+      "id": "p33",
+      "start": 1077,
+      "end": 1110,
+      "english": "What’s more, things are becoming increasingly difficult for drivers because there is more and more competition—more drivers and more companies like Uber—and that obviously pushes prices, and therefore drivers’ earnings, even lower."
+    },
+    {
+      "french": "Le deuxième chauffeur parle de la dépendance vis-à-vis de la plateforme. C’est elle qui choisit les tarifs (autrement dit le prix des courses), qui attribue les chauffeurs aux demandes des clients, etc. Donc Uber veut faire croire que les chauffeurs sont indépendants, mais finalement ils ne le sont pas du tout ! En fait, il n’y a pas vraiment de liberté ni de flexibilité.",
+      "id": "p34",
+      "start": 1110,
+      "end": 1146,
+      "english": "The second driver talks about dependence on the platform. The platform chooses the rates—in other words, the price of rides—and assigns drivers to customer requests, among other things. So Uber wants people to believe that drivers are independent, but ultimately they are not independent at all! In fact, there is no real freedom or flexibility."
+    },
+    {
+      "french": "Alors, en théorie, c’est bien d’offrir du travail à des personnes qui n’en trouvent pas. Mais ça donne aussi l’impression qu’Uber profite de cette situation, des difficultés que connaissent ces personnes (comme les jeunes de banlieue), pour fixer les conditions. Car ces personnes sont prêtes à travailler pour un salaire inférieur au salaire minimum comme elles n’ont pas d’autre possibilité.",
+      "id": "p35",
+      "start": 1146,
+      "end": 1182,
+      "english": "In theory, offering work to people who cannot find any is a good thing. But it also gives the impression that Uber takes advantage of these people’s difficult circumstances—such as those of young people from disadvantaged suburbs—to set the conditions. Since they have no other option, these people are prepared to work for less than the minimum wage."
+    },
+    {
+      "french": "La grande force d’Uber, son avantage, c’est de proposer des prix bas. Quand Uber arrivent sur un nouveau marché, ils cassent les prix.",
+      "id": "p36",
+      "start": 1182,
+      "end": 1195,
+      "english": "Uber’s great strength—its advantage—is offering low prices. When Uber enters a new market, it undercuts prices."
+    },
+    {
+      "french": "Mais savez-vous comment l’entreprise fait pour avoir des prix aussi faibles ? Pourquoi les taxis Uber sont-ils moins chers que les taxis traditionnels ?",
+      "id": "p37",
+      "start": 1195,
+      "end": 1207,
+      "english": "But do you know how the company manages to offer such low prices? Why are Uber taxis cheaper than traditional taxis?"
+    },
+    {
+      "french": "La première raison, c’est que l’entreprise n’a pas besoin de gagner d’argent pour survivre (pour le moment). C’est un peu bizarre une entreprise qui n’a pas besoin de gagner d’argent, non ? Si Uber perd de l’argent depuis 7 ans, ils devraient fermer ! Mais non, car il y a beaucoup d’investisseurs qui les soutiennent. D’autres entreprises qui ont acheté une partie du capital d’Uber et qui l’aide à se financer. Et leur priorité, pour le moment, n’est pas de gagner de l’argent. Leur priorité est d’attirer de nouveaux clients, de faire grossir le marché, et de tuer la concurrence. Plus Uber aura de clients, plus ça sera difficile pour ses concurrents. Car ses concurrents n’ont pas autant d’argent, ils ne peuvent pas se permettre de perdre de l’argent pendant plusieurs années. Donc si Uber réussissent à se débarrasser de leurs concurrents, ils seront seuls sur le marché et elle pourra fixer les prix qu’elle voudra. C’est pour ça que dans certains pays, Uber propose des prix très bas au début, ils ont une stratégie très agressive. Ensuite, quand ses concurrents disparaissent, l’entreprise augmente ses prix.",
+      "id": "p38",
+      "start": 1207,
+      "end": 1304,
+      "english": "The first reason is that the company does not need to make money to survive—for the moment. A company that does not need to make money sounds a little strange, doesn’t it? If Uber has been losing money for seven years, it should have to close! But it does not, because many investors support it: other companies have bought part of Uber’s capital and help finance it. Their priority at the moment is not to make money. Their priority is to attract new customers, grow the market, and eliminate the competition. The more customers Uber has, the more difficult things become for its competitors. Those competitors do not have as much money and cannot afford to lose money for several years. So if Uber manages to get rid of its competitors, it will be alone in the market and able to set whatever prices it wants. That is why Uber offers very low prices at first in some countries; it has a very aggressive strategy. Then, when its competitors disappear, the company raises its prices."
+    },
+    {
+      "french": "Ça, c’est le deuxième problème. Quand il n’y a qu’une seule entreprise sur un marché, ça s’appelle un monopole. Et en situation de monopole, c’est toujours le consommateur qui perd. Pour qu’il y ait des prix bas, il faut qu’il y ait beaucoup de concurrence sur un marché. Donc attention, si Uber se retrouve seule, ça va faire mal à notre porte-monnaie !",
+      "id": "p39",
+      "start": 1304,
+      "end": 1334,
+      "english": "That is the second problem. When there is only one company in a market, it is called a monopoly. In a monopoly, the consumer always loses. For prices to remain low, there needs to be plenty of competition in a market. So be careful: if Uber ends up alone, it will hurt our wallets!"
+    },
+    {
+      "french": "La deuxième raison, c’est qu’Uber est une entreprise tellement grande qu’elle peut faire de l’optimisation fiscale. L’optimisation fiscale, ça consiste à payer le moins de taxes possible en déclarant les revenus dans certains pays. Donc souvent, Uber payent très peu de taxes dans les pays où ils sont présents grâce à leur stratégie d’optimisation fiscale. Et ça évidemment, ça n’est pas bon pour l’économie du pays.",
+      "id": "p40",
+      "start": 1334,
+      "end": 1369,
+      "english": "The second reason is that Uber is such a large company that it can engage in tax optimisation. Tax optimisation consists of paying as little tax as possible by declaring revenue in certain countries. As a result, Uber often pays very little tax in the countries where it operates, thanks to its tax-optimisation strategy. And that is obviously not good for a country’s economy."
+    },
+    {
+      "french": "La dernière raison, j’en ai déjà parlé, c’est le fait que les chauffeurs ne sont pas employés par Uber, ce sont des travailleurs indépendants. Rappelez-vous qu’Uber est juste une plateforme qui met en contact une offre et une demande, pas une entreprise de taxis traditionnelle.",
+      "id": "p41",
+      "start": 1369,
+      "end": 1394,
+      "english": "The final reason, which I have already mentioned, is that the drivers are not employed by Uber; they are self-employed workers. Remember that Uber is simply a platform connecting supply and demand, not a traditional taxi company."
+    },
+    {
+      "french": "Grâce à ça, Uber ne doit pas payer de charges sociales. Les charges sociales, c’est l’argent qu’une entreprise doit donner à l’État pour ses employés. Avec les charges sociales, l’État peut offrir protection sociale, autrement dit protéger les gens des grands risques. Concrètement, ça finance la santé, les retraites (pour les personnes âgées qui ne travaillent plus), les aides pour ceux qui sont au chômage mais aussi pour les familles avec beaucoup d’enfants.",
+      "id": "p42",
+      "start": 1394,
+      "end": 1441,
+      "english": "Because of this, Uber does not have to pay social-security contributions. Social-security contributions are the money a company must pay to the state for its employees. With those contributions, the state can provide social protection—in other words, protect people from major risks. In practical terms, they fund healthcare, pensions for elderly people who no longer work, support for unemployed people, and assistance for families with many children."
+    },
+    {
+      "french": "Alors là, nous voyons un problème. Si Uber ne paye pas de charges sociales, l’État perd de l’argent qu’il pourrait utiliser pour nous protéger et nous aider.",
+      "id": "p43",
+      "start": 1441,
+      "end": 1456,
+      "english": "Here we can see a problem. If Uber does not pay social-security contributions, the state loses money that it could use to protect and help us."
+    },
+    {
+      "french": "Un autre problème est que certains chauffeurs ont demandé à être reconnus comme des employés de l’entreprise, et pas comme des travailleurs indépendants. Ils ont beaucoup d’arguments pour justifier ça. Déjà, la majorité des chauffeurs Uber travaillent seulement pour cette entreprise, ils n’ont pas le temps de travailler pour d’autres. Ensuite, ils doivent respecter les règles fixées par Uber, par exemple les règles sur le service, les règles de l’application, etc. Donc ils ne sont pas vraiment indépendants, et ils pensent qu’Uber devrait leur offrir une protection sociale, comme une entreprise normale avec ses employés.",
+      "id": "p44",
+      "start": 1456,
+      "end": 1508,
+      "english": "Another problem is that some drivers have asked to be recognised as company employees rather than as self-employed workers. They have many arguments to justify this. First, most Uber drivers work only for this company; they do not have time to work for others. Next, they must follow the rules set by Uber, such as the service rules and the app’s rules. So they are not truly independent, and they believe Uber should provide them with social protection, like a normal company does for its employees."
+    },
+    {
+      "french": "Bien sûr, Uber ne veut pas le faire car ça leur coûterait trop cher et leur business model ne fonctionnerait plus. Pour que le business model d’Uber fonctionne, il faut que les chauffeurs soient considérés comme des travailleurs indépendants et pas comme des salariés, pas comme des employés de l’entreprise.",
+      "id": "p45",
+      "start": 1508,
+      "end": 1533,
+      "english": "Of course, Uber does not want to do that because it would cost too much and its business model would no longer work. For Uber’s business model to work, drivers must be considered self-employed workers rather than salaried employees of the company."
+    },
+    {
+      "french": "À mon avis, c’est ça le vrai danger d’Uber. Le danger, c’est que ce business model se répande, que d’autres entreprises et d’autres secteurs l’adoptent. Si ce modèle devient la norme, les travailleurs n’auront plus de protection sociale, ils devront payer leur protection sociale eux-mêmes. Ça, c’est quelque chose qui est plutôt accepté aux Etats-Unis (il me semble) mais en Europe, non. Dans la majorité des pays européens, l’État joue un rôle pour protéger les travailleurs. Il fixe les règles générales que les entreprises doivent respecter, et ça s’appelle le droit du travail. Donc avec un tel modèle, nous perdrions une grande partie de notre protection sociale.",
+      "id": "p46",
+      "start": 1533,
+      "end": 1594,
+      "english": "In my opinion, that is Uber’s real danger. The danger is that this business model will spread and that other companies and sectors will adopt it. If this model becomes the norm, workers will no longer have social protection; they will have to pay for it themselves. That is something that is fairly accepted in the United States, I believe, but not in Europe. In most European countries, the state plays a role in protecting workers. It sets the general rules companies must follow, and this is called labour law. With such a model, we would therefore lose a large part of our social protection."
+    },
+    {
+      "french": "En plus, on entrerait dans une économie où tous les travailleurs sont en concurrence directe. Et quand il y a une si grande concurrence, celui qui obtient du travail, c’est souvent celui qui accepte le salaire le plus bas. Parce que le client ne veut pas payer beaucoup. Parfois il fait aussi attention à la qualité du produit ou du service, mais souvent le premier critère de décision, c’est le prix. Pour pouvoir travailler, il faudra proposer le prix le plus bas. Ça signifie que, avec l’ubérisation de l’économie, les salaires diminueront et les conditions de travail seront de pire en pire.",
+      "id": "p47",
+      "start": 1594,
+      "end": 1656,
+      "english": "What’s more, we would enter an economy where all workers are in direct competition. And when competition is so intense, the person who gets the work is often the one who accepts the lowest wage, because the customer does not want to pay much. Sometimes the customer also considers the quality of the product or service, but price is often the main decision criterion. To get work, people will have to offer the lowest price. This means that with the Uberisation of the economy, wages will fall and working conditions will become worse and worse."
+    },
+    {
+      "french": "Pour toutes ces raisons, j’ai décidé de ne plus utiliser Uber. Je pense que c’est une entreprise qui ne respecte pas les personnes qui travaillent pour elle, et qui ne respecte pas non plus la loi. Je préfère payer un peu plus cher pour un taxi normal, dont l’entreprise paie des taxes dans le pays, que pour Uber qui abuse du système.",
+      "id": "p48",
+      "start": 1656,
+      "end": 1690,
+      "english": "For all these reasons, I decided to stop using Uber. I think it is a company that does not respect the people who work for it and does not respect the law either. I would rather pay a little more for a normal taxi whose company pays taxes in the country than use Uber, which abuses the system."
+    },
+    {
+      "french": "Voilà, c’est tout pour aujourd’hui. Merci beaucoup d’avoir écouté ce podcast jusqu’au bout. J’espère que ce sujet n’était pas trop technique et que vous avez appris des choses intéressantes. Si vous l’avez trouvé trop compliqué ou s’il y a des choses que vous n’avez pas comprises, envoyez-moi un email à hugo@innerfrench.com. Je serai très content de vous aider.",
+      "id": "p49",
+      "start": 1690,
+      "end": 1721,
+      "english": "That’s all for today. Thank you very much for listening to this podcast all the way to the end. I hope the topic was not too technical and that you learned some interesting things. If you found it too complicated or there are things you did not understand, send me an email at hugo@innerfrench.com. I’ll be very happy to help you."
+    },
+    {
+      "french": "Dans le prochain podcast, nous parlerons de la santé et du plaisir. En particulier, on se demandera s’il est possible d’être en bonne santé sans renoncer à tous les plaisirs.",
+      "id": "p50",
+      "start": 1721,
+      "end": 1737,
+      "english": "In the next podcast, we’ll talk about health and pleasure. In particular, we’ll ask whether it is possible to be healthy without giving up all pleasures."
+    },
+    {
+      "french": "D’ici-là, profitez-bien du weekend, et à jeudi prochain. Salut !",
+      "id": "p51",
+      "start": 1737,
+      "end": 1755.232,
+      "english": "Until then, enjoy the weekend, and see you next Thursday. Bye!"
+    }
+  ]
+}
+
