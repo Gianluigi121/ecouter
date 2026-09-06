@@ -543,7 +543,6 @@ export default function Home() {
           </button>
           <nav aria-label="Main navigation">
             <a className="nav-active" href="#library">Library</a>
-            <a href="#method">How it works</a>
           </nav>
           <div className="privacy-pill"><span /> Private on this Mac</div>
         </header>
