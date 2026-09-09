@@ -12,6 +12,22 @@ const { d1, r2 } = hostingConfig;
 // macOS Seatbelt blocks FSEvents, so Codex previews need polling for HMR.
 const isCodexSeatbeltSandbox = process.env.CODEX_SANDBOX === 'seatbelt';
 
+// These files are generated in large batches while audio alignment is running.
+// Watching every rewritten cue file can repeatedly reload the server runtime and
+// eventually overflow vinext's request-scope stack. They are fetched by the
+// client at runtime, so HMR does not need to watch them.
+const generatedMediaWatchIgnores = [
+  '**/public/audio/dictation/**',
+  '**/public/data/episodes/**',
+  '**/public/data/dictation/generated/**',
+  '**/public/data/youtube/**',
+  '**/data/episodes-source.json',
+  '**/data/episodes-fr-source.json',
+  '**/data/french-realignment-required.json',
+  '**/data/dictation/english-cache.json',
+  '**/models/**',
+];
+
 const localBindingConfig = {
   main: 'vinext/server/fetch-handler',
   compatibility_flags: ['nodejs_compat'],
@@ -46,9 +62,15 @@ export default defineConfig(async () => {
 
   return {
     css: { postcss: { plugins: [tailwindcss()] } },
-    server: isCodexSeatbeltSandbox
-      ? { watch: { useFsEvents: false, usePolling: true } }
-      : undefined,
+    server: {
+      watch: isCodexSeatbeltSandbox
+        ? {
+            useFsEvents: false,
+            usePolling: true,
+            ignored: generatedMediaWatchIgnores,
+          }
+        : { ignored: generatedMediaWatchIgnores },
+    },
     plugins: [
       vinext(),
       sites(),

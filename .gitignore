@@ -37,7 +37,17 @@ next-env.d.ts
 /outputs/
 /work/
 
+# Personal lesson exports generated from the local 每日法语听力 downloads
+/public/audio/dictation/
+/public/audio/dictation-008.m4a
+/public/data/dictation/generated/
+/data/dictation/english-cache.json
+/:memory:.ses
+
 # local speech-alignment runtime and model cache
 /.venv/
 /.cache/
 /models/
+__pycache__/
+*.pyc
+*.tsbuildinfo
