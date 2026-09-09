@@ -22,7 +22,11 @@ class Audit:
     english_words: int = 0
     exact_french_words: int = 0
     max_english_source_run: int = 0
+    short_french_cues: int = 0
+    long_french_cues: int = 0
+    intentional_dictation_repeats: int = 0
     errors: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
 
     def error(self, path: Path, segment: int | None, message: str) -> None:
         location = path.relative_to(PROJECT_ROOT).as_posix()
@@ -30,8 +34,40 @@ class Audit:
             location += f":segment[{segment}]"
         self.errors.append(f"{location}: {message}")
 
+    def warn(self, path: Path, segment: int | None, message: str) -> None:
+        location = path.relative_to(PROJECT_ROOT).as_posix()
+        if segment is not None:
+            location += f":segment[{segment}]"
+        self.warnings.append(f"{location}: {message}")
 
-def published_files() -> list[tuple[str, Path]]:
+
+def normalized_words(value: str) -> list[str]:
+    return [
+        token
+        for token in re.sub(r"[^\wÀ-ÖØ-öø-ÿ’-]+", " ", value.lower()).split()
+        if token
+    ]
+
+
+def adjacent_ngram_overlap(previous: str, current: str, size: int = 5) -> float:
+    previous_words = normalized_words(previous)
+    current_words = normalized_words(current)
+    if len(previous_words) < size * 4 or len(current_words) < size * 4:
+        return 0.0
+    previous_ngrams = {
+        tuple(previous_words[index : index + size])
+        for index in range(len(previous_words) - size + 1)
+    }
+    current_ngrams = {
+        tuple(current_words[index : index + size])
+        for index in range(len(current_words) - size + 1)
+    }
+    return len(previous_ngrams & current_ngrams) / max(
+        1, min(len(previous_ngrams), len(current_ngrams))
+    )
+
+
+def published_files(audit: Audit) -> list[tuple[str, Path]]:
     files: list[tuple[str, Path]] = [
         ("innerfrench", path)
         for path in sorted(
@@ -50,10 +86,57 @@ def published_files() -> list[tuple[str, Path]]:
         )
         for entry in catalog["lessons"]
     )
-    files.extend(
-        ("youtube", path)
-        for path in sorted((PROJECT_ROOT / "public/data/youtube").glob("*.json"))
-    )
+    youtube_catalog_path = PROJECT_ROOT / "data/youtube-catalog-source.json"
+    youtube_catalog = json.loads(youtube_catalog_path.read_text(encoding="utf-8"))
+    videos = youtube_catalog.get("videos", [])
+    seen_ids: set[str] = set()
+    seen_positions: set[int] = set()
+    expected_paths: set[Path] = set()
+    for expected_position, video in enumerate(videos, start=1):
+        video_id = str(video.get("id", ""))
+        position = video.get("position")
+        if not video_id or video_id in seen_ids:
+            audit.error(youtube_catalog_path, None, f"duplicate or empty video id {video_id!r}")
+        seen_ids.add(video_id)
+        if not isinstance(position, int) or position in seen_positions:
+            audit.error(youtube_catalog_path, None, f"duplicate or invalid position for {video_id}")
+        seen_positions.add(position)
+        if position != expected_position:
+            audit.error(
+                youtube_catalog_path,
+                None,
+                f"video {video_id} position {position} != catalog order {expected_position}",
+            )
+
+        status = str(video.get("status", ""))
+        data_path = video.get("dataPath")
+        if status != "ready":
+            if not video.get("unavailableReason"):
+                audit.error(
+                    youtube_catalog_path,
+                    None,
+                    f"unavailable video {video_id} lacks an explanation",
+                )
+            continue
+        if not isinstance(data_path, str) or not data_path.startswith("/data/youtube/"):
+            audit.error(youtube_catalog_path, None, f"video {video_id} has an invalid dataPath")
+            continue
+        path = PROJECT_ROOT / "public" / data_path.removeprefix("/")
+        expected_paths.add(path)
+        if not path.is_file():
+            audit.error(youtube_catalog_path, None, f"video {video_id} data file is missing")
+            continue
+        if path.stem != video_id:
+            audit.error(youtube_catalog_path, None, f"video {video_id} dataPath filename differs")
+        document = json.loads(path.read_text(encoding="utf-8"))
+        if document.get("video", {}).get("durationSeconds") != video.get("durationSeconds"):
+            audit.error(youtube_catalog_path, None, f"video {video_id} duration differs from its data file")
+        files.append(("youtube", path))
+
+    youtube_root = PROJECT_ROOT / "public/data/youtube/leo"
+    actual_paths = set(youtube_root.glob("*.json")) if youtube_root.exists() else set()
+    for path in sorted(actual_paths - expected_paths):
+        audit.error(path, None, "YouTube lesson is not listed in the catalog")
     return files
 
 
@@ -69,6 +152,7 @@ def audit_file(collection: str, path: Path, audit: Audit) -> None:
         audit.error(path, None, "missing current English mapping metadata")
 
     previous_segment_end = -1.0
+    previous_french = ""
     for segment_index, segment in enumerate(document.get("segments", [])):
         audit.segments += 1
         start = float(segment["start"])
@@ -84,12 +168,46 @@ def audit_file(collection: str, path: Path, audit: Audit) -> None:
         previous_segment_end = max(previous_segment_end, end)
 
         visible_french = str(segment.get("french", "")).split()
+        duration = end - start
+        words_per_second = len(visible_french) / max(0.001, duration)
+        timing_review = segment.get("timingReview")
+        if timing_review not in {None, "verified-fast-speech"}:
+            audit.error(path, segment_index, f"unknown timing review marker {timing_review!r}")
+        if (
+            len(visible_french) >= 10
+            and words_per_second > 6
+            and timing_review != "verified-fast-speech"
+        ):
+            audit.warn(
+                path,
+                segment_index,
+                f"implausible cue density: {len(visible_french)} words in "
+                f"{duration:.3f}s ({words_per_second:.1f} words/s)",
+            )
+        overlap = adjacent_ngram_overlap(previous_french, str(segment.get("french", "")))
+        if overlap >= 0.6:
+            if collection == "dictation":
+                # Progressive dictations intentionally play the same passage
+                # once naturally and once slowly. The timing-density check
+                # still catches a collapsed or squeezed second pass.
+                audit.intentional_dictation_repeats += 1
+            else:
+                audit.warn(
+                    path,
+                    segment_index,
+                    f"{overlap:.1%} adjacent 5-word overlap suggests duplicated source text",
+                )
+        previous_french = str(segment.get("french", ""))
         if re.search(
             r"\[/?(?:sonaar|sonar|simple_tooltip)|\[\d{1,2}:\d{2}(?::\d{2})?\]",
             str(segment.get("french", "")),
             re.IGNORECASE,
         ):
             audit.error(path, segment_index, "French text contains non-spoken CMS markup")
+        if collection == "youtube" and re.search(
+            r"\[[^\]\n]{1,100}\]", str(segment.get("french", ""))
+        ):
+            audit.error(path, segment_index, "French text contains a non-spoken caption cue")
         cues = segment.get("words") or []
         audit.french_words += len(cues)
         if len(cues) != len(visible_french):
@@ -108,6 +226,11 @@ def audit_file(collection: str, path: Path, audit: Audit) -> None:
             word_end = float(cue["end"])
             if word_end <= word_start:
                 audit.error(path, segment_index, f"invalid French cue {word_index}")
+            cue_duration = word_end - word_start
+            if cue_duration < 0.04:
+                audit.short_french_cues += 1
+            if cue_duration > 2.0:
+                audit.long_french_cues += 1
             if word_start + 0.015 < previous_word_end:
                 audit.error(path, segment_index, f"French cue {word_index} is nonmonotonic")
             if word_start < start - 0.015 or word_end > end + 0.015:
@@ -184,13 +307,33 @@ def audit_file(collection: str, path: Path, audit: Audit) -> None:
                 audit.error(path, segment_index, "English text contains a corrupted token")
                 break
 
+    if collection == "youtube":
+        video = document.get("video", {})
+        if str(video.get("id", "")) != path.stem:
+            audit.error(path, None, "video id does not match its filename")
+        duration = float(video.get("durationSeconds", 0))
+        if duration <= 0:
+            audit.error(path, None, "video duration is missing")
+        if previous_segment_end > duration + 1.0:
+            audit.error(
+                path,
+                None,
+                f"final caption ends at {previous_segment_end:.3f}s after a {duration:.3f}s video",
+            )
+
 
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--max-errors", type=int, default=100)
+    parser.add_argument("--max-warnings", type=int, default=100)
+    parser.add_argument(
+        "--strict-quality",
+        action="store_true",
+        help="return a failure when heuristic timing or duplication warnings remain",
+    )
     args = parser.parse_args()
     audit = Audit()
-    files = published_files()
+    files = published_files(audit)
     for collection, path in files:
         audit_file(collection, path, audit)
 
@@ -201,6 +344,14 @@ def main() -> None:
     )
     print(f"Direct ASR-confirmed French cues: {exact_rate:.1%}")
     print(f"Longest consecutive English-to-French source run: {audit.max_english_source_run}")
+    print(
+        f"Cue-duration review: {audit.short_french_cues} under 40ms; "
+        f"{audit.long_french_cues} over 2s"
+    )
+    print(
+        "Intentional two-pass dictation repetitions: "
+        f"{audit.intentional_dictation_repeats}"
+    )
     if audit.errors:
         print(f"FAILED with {len(audit.errors)} issue(s):")
         for error in audit.errors[: args.max_errors]:
@@ -208,6 +359,14 @@ def main() -> None:
         if len(audit.errors) > args.max_errors:
             print(f"- … {len(audit.errors) - args.max_errors} more")
         raise SystemExit(1)
+    if audit.warnings:
+        print(f"QUALITY REVIEW with {len(audit.warnings)} warning(s):")
+        for warning in audit.warnings[: args.max_warnings]:
+            print(f"- {warning}")
+        if len(audit.warnings) > args.max_warnings:
+            print(f"- … {len(audit.warnings) - args.max_warnings} more")
+        if args.strict_quality:
+            raise SystemExit(2)
     print("PASS: every published cue is complete, monotonic, in range, and text-preserving.")
 
 

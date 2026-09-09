@@ -77,6 +77,10 @@ export default defineConfig(async () => {
       cloudflare({
         viteEnvironment: { name: 'rsc', childEnvironments: ['ssr'] },
         config: localBindingConfig,
+        // The site does not use Worker debugging during local previews. Keeping
+        // the inspector disabled avoids exposing a debug socket and makes the
+        // preview reliable in restricted local environments.
+        inspectorPort: false,
       }),
     ],
   };

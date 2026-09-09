@@ -149,7 +149,11 @@ def translate_pair(
         candidate = " ".join(
             translate(chunks, translator, source_tokenizer, target_tokenizer)
         ).strip()
-        if candidate and not suspicious(french, candidate):
+        if (
+            candidate
+            and not suspicious(french, candidate)
+            and not substantially_missing(french, candidate)
+        ):
             return candidate
     raise RuntimeError(f"could not produce a stable translation for: {french[:100]}")
 
@@ -246,8 +250,12 @@ def main() -> None:
                 segment.get("text", ""), segment.get("english", "")
             )
             for pair_index, pair in enumerate(pairs):
-                if segment_missing or suspicious(
-                    pair.get("french", ""), pair.get("english", "")
+                if (
+                    segment_missing
+                    or suspicious(pair.get("french", ""), pair.get("english", ""))
+                    or substantially_missing(
+                        pair.get("french", ""), pair.get("english", "")
+                    )
                 ):
                     pending.append(
                         (segment, pair, episode["number"], segment_index, pair_index)
@@ -300,7 +308,9 @@ def main() -> None:
             ):
                 remaining.append((episode["number"], segment_index, -1))
             for pair_index, pair in enumerate(segment.get("sentencePairs") or []):
-                if suspicious(pair.get("french", ""), pair.get("english", "")):
+                if suspicious(pair.get("french", ""), pair.get("english", "")) or substantially_missing(
+                    pair.get("french", ""), pair.get("english", "")
+                ):
                     remaining.append((episode["number"], segment_index, pair_index))
     if remaining:
         raise RuntimeError(f"{len(remaining)} anomalous translations remain: {remaining}")

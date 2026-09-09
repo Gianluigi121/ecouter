@@ -4,7 +4,12 @@ import './globals.css';
 export const metadata: Metadata = {
   metadataBase: new URL('http://localhost:3000'),
   title: 'Écouter! — French listening studio',
-  description: 'A private, word-synced French podcast listening workspace.',
+  description: 'A word-synced French listening studio for podcasts, dictation, and video.',
+  icons: {
+    icon: [{ url: '/favicon.png?v=2', type: 'image/png' }],
+    shortcut: '/favicon.png?v=2',
+    apple: '/favicon.png?v=2',
+  },
   openGraph: {
     title: 'Écouter! — French listening studio',
     description: 'French listening, made clear.',

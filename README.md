@@ -6,17 +6,19 @@ and keeps both sides synchronized with the audio timeline.
 
 ## What it does
 
-- Switch between the Podcast and YouTube workspaces from the home screen.
+- Filter Podcast, Dictation, and YouTube collections from the home screen.
 - Choose between InnerFrench, 126 beginner dictations, and 102 advanced dictations.
 - Browse the complete 199-episode InnerFrench library with original cover artwork.
 - Browse all 228 locally downloaded `循序渐进法语听写` lessons by level.
-- Study a Léo French Teacher prototype with the original YouTube player above
-  synchronized French and English transcript columns.
+- Browse the Leo French Teacher channel and every currently usable captioned
+  video without downloading or rehosting video files.
 - Search by title or episode number and filter by InnerFrench-style themes.
 - Read French and English side by side in aligned paragraphs.
 - Click a French word or English phrase to continue playback from that point.
 - Follow synchronized highlighting in both languages while the audio plays.
-- Control playback, seeking, and speed from the persistent player.
+- Control playback, seeking, speed, and adjacent episodes or videos from the player.
+- Let the transcript follow playback, or scroll away freely and return to the
+  current line when wanted.
 - Use real browser history, including the Mac two-finger back gesture, to move
   from player to collection to the home screen.
 - Keep listening progress and display preferences locally in the browser.
@@ -50,10 +52,27 @@ npm run build
 - `public/covers/` — locally stored original episode artwork
 - `public/data/episodes/` — browser-ready InnerFrench transcript and timing data
 - `public/data/dictation/` — browser-ready progressive dictation timing data
-- `public/data/youtube/` — browser-ready caption timing for the YouTube prototype
-- `public/audio/` — locally stored audio used for exact alignment
+- `public/data/youtube/` — browser-ready YouTube caption timing and translations
+- `public/audio/` — local study audio used by the alignment tools
 - `data/` — catalog and transcript source data used by the build scripts
 - `scripts/` — catalog generation, translation, timing repair, and publishing tools
+
+## How the main flow fits together
+
+1. A source importer writes a small catalog plus one transcript JSON file per
+   episode, lesson, or video.
+2. Audio-alignment scripts attach real start/end times to every displayed French
+   word. Reviewed exception files repair only passages confirmed against audio.
+3. `scripts/align_bilingual_library.py` maps every displayed English word to the
+   most appropriate French source word without rewriting either language.
+4. `app/page.tsx` loads the catalog immediately, fetches only the selected
+   transcript, and resolves both columns against the current player time.
+5. The audit script checks every published file for missing, backward,
+   out-of-range, duplicated, or stale mappings before a release is accepted.
+
+The comments in `app/page.tsx` mark the same stages: catalog normalization,
+transcript loading/cache, player communication, active-word selection, and
+scroll-follow behavior.
 
 ## Importing the local dictation library
 
@@ -72,41 +91,50 @@ Generate the English column entirely offline with the local CTranslate2 model:
 node scripts/import_ting_library.mjs
 ```
 
-Then re-measure every source timestamp against the real audio waveform:
+Then rebuild speech timing and bilingual word mapping in this order:
 
 ```bash
 .venv/bin/python scripts/align_dictation_library.py
-.venv/bin/python scripts/force_align_dictation_words.py
+.venv/bin/python scripts/force_align_dictation_words.py --force
 .venv/bin/python scripts/normalize_dictation_timeline.py
+.venv/bin/python scripts/force_align_audio_library.py --force
+.venv/bin/python scripts/apply_reviewed_dictation_fixes.py
+.venv/bin/python scripts/align_bilingual_library.py --scope dictation
+.venv/bin/python scripts/audit_alignment_library.py
 ```
 
 The bulk importer uses the app's downloaded French text and word anchors. The
 alignment pass treats those timestamps only as search windows, tightens them
 to detected speech in the audio, replaces missing word timings with locally
-recognized speech anchors, and gives the matching English phrase the same
-corrected interval.
+recognized speech anchors, globally reconciles the displayed transcript with
+the audio, and finally rebuilds the English-to-French word map. Keep this order:
+the waveform pass intentionally refreshes part of the alignment metadata, and
+the global audio and bilingual passes restore the finished publishing state.
 
-## Rebuilding the YouTube prototype
+## Refreshing the Leo French Teacher library
 
-The prototype embeds the creator's original hosted video; it does not copy or
-download the video file. To refresh its public French caption timing and then
-generate the bilingual browser data locally:
-
-```bash
-.venv/bin/yt-dlp --skip-download --write-auto-subs --sub-langs fr \
-  --sub-format json3 --paths /tmp/leo-youtube \
-  --output 'leo-posture.%(ext)s' \
-  'https://www.youtube.com/watch?v=CmXH93oiesQ'
-.venv/bin/python scripts/import_youtube_prototype.py \
-  --captions /tmp/leo-youtube/leo-posture.fr.json3
-```
-
-To preserve the existing translation while rebuilding only its monotonic
-English-to-French word map, run:
+The library embeds each creator-hosted YouTube video and downloads only public
+French caption data. It never stores the video binary. Refresh the channel
+inventory, caption cache, translations, and mappings with:
 
 ```bash
-.venv/bin/python scripts/import_youtube_prototype.py --realign-existing
+.venv/bin/python scripts/import_youtube_channel.py --refresh --retry-unavailable
+.venv/bin/python scripts/audit_alignment_library.py
 ```
+
+The importer is resumable, records videos without usable French captions as
+unavailable, publishes the catalog only after processing completes, and
+automatically reapplies the durable reviewed corrections in
+`scripts/apply_reviewed_youtube_fixes.py`. For an offline integrity rebuild from
+the checked-in inventory and cached/generated files, run:
+
+```bash
+.venv/bin/python scripts/import_youtube_channel.py \
+  --offline-catalog data/youtube-catalog-source.json
+```
+
+`scripts/import_youtube_prototype.py` is the lower-level converter used by the
+channel importer and remains useful for inspecting a single caption track.
 
 ## Rebuilding InnerFrench translations and alignment
 
@@ -123,31 +151,27 @@ binary is larger than GitHub's normal file limit. Translation uses the
 models/opus-mt-fr-en/
 ```
 
-The main data tools are:
-
-```bash
-python scripts/translate_episodes.py
-python scripts/repair_timelines.py
-python scripts/publish_episodes.py
-```
-
 The verified full-library alignment pipeline is:
 
 ```bash
 .venv/bin/python scripts/clean_transcript_markup.py --apply
 .venv/bin/python scripts/repair_translation_anomalies.py --apply --sync-published
 .venv/bin/python scripts/force_align_innerfrench_audio.py --force
-.venv/bin/python scripts/align_bilingual_library.py --scope all
+.venv/bin/python scripts/repair_reviewed_alignment_faults.py
+.venv/bin/python scripts/apply_reviewed_innerfrench_timing.py
+.venv/bin/python scripts/apply_reviewed_translation_fixes.py
+.venv/bin/python scripts/align_bilingual_library.py --scope innerfrench
 .venv/bin/python scripts/normalize_empty_segment_boundaries.py
-.venv/bin/python scripts/import_youtube_prototype.py --realign-existing
 .venv/bin/python scripts/audit_alignment_library.py
 ```
 
 This removes non-spoken CMS timestamps, repairs clearly corrupted translation
-output, aligns every French word against the original audio, and finally maps
-each published English word monotonically to the finished French timeline. The
-last command rejects missing cues, changed display text, backward mappings,
-out-of-range indices, and corrupted tokenizer characters.
+output, applies durable reviewed exceptions, aligns displayed French words
+against the original audio, and maps each English word monotonically to the
+finished French timeline. The final audit rejects missing cues, changed display
+text, backward mappings, out-of-range indices, corrupted tokenizer characters,
+and catalog/file drift; its quality warnings identify passages requiring human
+audio review rather than silently guessing.
 
 Semantic word mappings remain stored even when English naturally reorders a
 French sentence. For the small number of strongly reordered sentence pairs,

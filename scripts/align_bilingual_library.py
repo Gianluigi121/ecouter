@@ -26,6 +26,7 @@ DEFAULT_MODEL = PROJECT_ROOT / "models" / "opus-mt-fr-en"
 
 
 def piece_word_map(pieces: list[str], word_count: int) -> list[int]:
+    """Collapse SentencePiece subword tokens back to visible word positions."""
     mapping: list[int] = []
     current = -1
     for piece in pieces:
@@ -133,6 +134,11 @@ def alignment_units(
     segment_index: int,
     segment: dict[str, Any],
 ) -> list[dict[str, Any]]:
+    """Split a paragraph into safe sentence-sized model requests.
+
+    The visible French and English remain untouched. These units exist only to
+    calculate which French word best explains each displayed English word.
+    """
     pairs = segment.get("sentencePairs") or []
     pair_french = " ".join(
         str(pair.get("french", "")).strip() for pair in pairs
@@ -189,6 +195,7 @@ def align_chunk(
     source_tokenizer: spm.SentencePieceProcessor,
     target_tokenizer: spm.SentencePieceProcessor,
 ) -> list[list[dict[str, Any]]]:
+    """Force the published English through Marian and read its attention map."""
     source_batches = [
         source_tokenizer.encode(unit["french"], out_type=str) + ["</s>"]
         for unit in units

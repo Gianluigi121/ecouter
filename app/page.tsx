@@ -5,7 +5,6 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpenText,
-  Check,
   ChevronDown,
   ChevronsLeft,
   ChevronsRight,
@@ -17,11 +16,9 @@ import {
   RotateCcw,
   RotateCw,
   Search,
-  Settings2,
   Video,
-  Volume2,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -29,6 +26,7 @@ import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import dictationCatalog from '@/data/dictation-catalog-source.json';
 import catalog from '@/data/episode-catalog-source.json';
+import youtubeCatalog from '@/data/youtube-catalog-source.json';
 
 type View =
   | 'sources'
@@ -53,8 +51,6 @@ type EnglishPhraseCue = {
   start: number;
   end: number;
   sourceTime?: number;
-  sourceStart?: number;
-  sourceEnd?: number;
   sourceWordStart?: number;
   sourceWordEnd?: number;
 };
@@ -76,7 +72,13 @@ type Segment = {
   speaker?: string;
 };
 
-type YouTubePrototype = {
+type TranscriptRowModel = {
+  segment: Segment;
+  words: WordCue[];
+  englishPhrases: EnglishPhraseCue[];
+};
+
+type YouTubeLesson = {
   video: {
     id: string;
     title: string;
@@ -88,13 +90,31 @@ type YouTubePrototype = {
   segments: Segment[];
 };
 
+type YouTubeVideo = {
+  id: string;
+  title: string;
+  uploadDate: string;
+  durationSeconds: number;
+  thumbnailUrl: string;
+  url: string;
+  dataPath: string;
+  status: string;
+  captionKind: string;
+};
+
+type AppHistoryState = {
+  ecouter?: boolean;
+  view?: View;
+  index?: number;
+  youtubeVideoId?: string;
+};
+
 type Episode = {
   id: string;
   source: 'innerfrench' | 'dictation';
   dictationLevel?: DictationLevel;
   number: number;
   title: string;
-  subtitle: string;
   duration: string;
   date: string;
   level: string;
@@ -106,11 +126,15 @@ type Episode = {
   audio?: string;
   dataPath?: string;
   segments?: Segment[];
-  pageUrl: string;
 };
 
+// The JSON catalogs are the source of truth. This file turns their raw records
+// into one shared Episode shape so the same library/player UI can handle both
+// InnerFrench podcasts and progressive dictations.
 const coverColors = ['#dbeafe', '#bfdbfe', '#93c5fd', '#c7d2fe', '#a5b4fc'];
 
+// InnerFrench does not publish our UI categories. These rules derive useful
+// filters from episode titles; they do not affect transcript or audio content.
 const themeRules: Array<[string, RegExp]> = [
   ['Actualité', /election|president|gilets|covid|confinement|vaccin|retraite|municipal|2020|2024|2025|2026|rentree|actualite/],
   ['Apprentissage', /apprendre|francais|langue|progress|expression|polyglotte|prononciation|erreur|fossilis|grammaire|comprendre/],
@@ -157,7 +181,6 @@ const episodes: Episode[] = catalog.episodes.map((episode, index) => {
     source: 'innerfrench',
     number: episode.number,
     title: episode.title,
-    subtitle: 'Original transcript · synchronized listening',
     duration: `${Math.round(episode.durationSeconds / 60)} min`,
     date: displayDate(episode.date),
     level: 'Intermediate French',
@@ -167,7 +190,6 @@ const episodes: Episode[] = catalog.episodes.map((episode, index) => {
     accent: '#172554',
     cover: episode.localCover || episode.coverUrl,
     audio: episode.number === 18 ? '/audio/episode-18.mp3' : episode.audioUrl,
-    pageUrl: episode.pageUrl,
   };
 });
 
@@ -179,7 +201,6 @@ const dictationEpisodes: Episode[] = dictationCatalog.lessons.map((lesson, index
   dictationLevel: lesson.level as DictationLevel,
   number: lesson.number,
   title: lesson.title,
-  subtitle: 'Original lesson · word-perfect timeline',
   duration: `${Math.max(1, Math.round(lesson.durationSeconds / 60))} min`,
   date: displayDate(lesson.date.slice(0, 10)),
   level: lesson.level === 'beginner' ? 'Beginner French' : 'Advanced French',
@@ -189,7 +210,6 @@ const dictationEpisodes: Episode[] = dictationCatalog.lessons.map((lesson, index
   accent: '#172554',
   audio: lesson.audio,
   dataPath: lesson.dataPath,
-  pageUrl: '',
 }));
 
 const dictationFeatured: Record<DictationLevel, Episode> = {
@@ -200,8 +220,10 @@ const dictationFeatured: Record<DictationLevel, Episode> = {
     accent: '#9f2d27',
   },
 };
-const YOUTUBE_PROTOTYPE_VIDEO_ID = 'CmXH93oiesQ';
-const YOUTUBE_PROTOTYPE_THUMBNAIL = `https://i.ytimg.com/vi/${YOUTUBE_PROTOTYPE_VIDEO_ID}/hqdefault.jpg`;
+const youtubeVideos = youtubeCatalog.videos as YouTubeVideo[];
+const playableYouTubeVideos = youtubeVideos.filter((video) => video.status === 'ready');
+const youtubeChannel = youtubeCatalog.channel;
+const defaultYouTubeVideo = playableYouTubeVideos[0] ?? youtubeVideos[0];
 
 function episodeDisplayTitle(episode: Pick<Episode, 'source' | 'number' | 'title'>) {
   return episode.source === 'dictation'
@@ -220,6 +242,10 @@ function formatTime(seconds: number) {
 
 function wordTimeline(segment: Segment) {
   if (segment.words?.length) return segment.words;
+
+  // Imported lessons normally contain real word timings. This proportional
+  // fallback keeps an older/incomplete lesson usable without inventing a new
+  // transcript; longer words simply receive a little more of the paragraph.
   const words = segment.french.split(/\s+/);
   const available = segment.end - segment.start;
   const weights = words.map((word) =>
@@ -260,6 +286,9 @@ function contentWeight(items: string[]) {
 }
 
 function alignedSentenceUnits(frenchSentences: WordCue[][], englishSentences: string[][]) {
+  // Dynamic programming chooses small sentence groups (1–3 on each side) whose
+  // relative lengths fit best. This fallback is only used when the data file
+  // does not already contain reviewed sentence pairs.
   type AlignmentCell = {
     cost: number;
     previous?: {
@@ -416,6 +445,9 @@ function smoothSevereEnglishRuns(
 }
 
 function englishPhraseTimeline(segment: Segment): EnglishPhraseCue[] {
+  // Preferred path: use the semantic English→French word indices produced by
+  // scripts/align_bilingual_library.py, then resolve them against the final
+  // French audio cues. A French timing repair therefore improves both columns.
   if (segment.englishPhrases?.length) {
     const publishedWords = segment.english.trim().split(/\s+/).filter(Boolean);
     if (publishedWords.length === segment.englishPhrases.length) {
@@ -520,6 +552,9 @@ function englishPhraseTimeline(segment: Segment): EnglishPhraseCue[] {
 }
 
 function youtubeEnglishPhraseTimeline(segment: Segment): EnglishPhraseCue[] {
+  // YouTube captions occasionally lack semantic source indices. In that case,
+  // divide the French row monotonically so every English phrase still advances
+  // with playback and never jumps backward.
   const phrases = englishPhraseTimeline(segment);
   const frenchWords = wordTimeline(segment);
   if (!phrases.length || !frenchWords.length) return phrases;
@@ -555,7 +590,236 @@ function youtubeEnglishPhraseTimeline(segment: Segment): EnglishPhraseCue[] {
   });
 }
 
-function Cover({ episode, large = false }: { episode: Episode; large?: boolean }) {
+const YouTubeTranscriptRow = memo(function YouTubeTranscriptRow({
+  model,
+  active,
+  activeFrenchIndex,
+  activeEnglishIndex,
+  activePlaying,
+  activeRef,
+  onSeek,
+  onToggle,
+}: {
+  model: TranscriptRowModel;
+  active: boolean;
+  activeFrenchIndex: number;
+  activeEnglishIndex: number;
+  activePlaying: boolean;
+  activeRef: React.RefObject<HTMLElement | null>;
+  onSeek: (time: number) => void;
+  onToggle: () => void;
+}) {
+  const { segment, words, englishPhrases } = model;
+  return (
+    <article
+      className={`youtube-row ${active ? 'is-active' : ''}`}
+      ref={active ? activeRef : undefined}
+    >
+      <button
+        className="youtube-time"
+        onClick={() => active ? onToggle() : onSeek(segment.start)}
+        aria-label={active && activePlaying ? 'Pause playback' : `Play from ${formatTime(segment.start)}`}
+      >
+        {active && activePlaying ? <Pause /> : <Play />} {formatTime(segment.start)}
+      </button>
+      <p className="youtube-french" lang="fr">
+        {words.map((word, index) => (
+          <button
+            key={`${segment.id}-fr-${index}`}
+            className={active && index === activeFrenchIndex ? 'is-current' : undefined}
+            onClick={() => onSeek(word.start)}
+          >
+            {word.word}
+          </button>
+        ))}
+      </p>
+      <p className="youtube-english" lang="en">
+        {englishPhrases.map((phrase, index) => (
+          <button
+            key={`${segment.id}-en-${index}`}
+            className={active && index === activeEnglishIndex ? 'is-current' : undefined}
+            onClick={() => onSeek(phrase.sourceTime ?? phrase.start)}
+          >
+            {phrase.phrase}{' '}
+          </button>
+        ))}
+      </p>
+    </article>
+  );
+});
+
+// Rows are memoized because playback time changes many times per second. Only
+// the active/previous rows need to rerender instead of the full transcript.
+const YouTubeTranscript = memo(function YouTubeTranscript({
+  models,
+  activeIndex,
+  activeFrenchIndex,
+  activeEnglishIndex,
+  activePlaying,
+  activeRef,
+  loadStatus,
+  onSeek,
+  onToggle,
+  onRetry,
+}: {
+  models: TranscriptRowModel[];
+  activeIndex: number;
+  activeFrenchIndex: number;
+  activeEnglishIndex: number;
+  activePlaying: boolean;
+  activeRef: React.RefObject<HTMLElement | null>;
+  loadStatus: 'idle' | 'loading' | 'ready' | 'error';
+  onSeek: (time: number) => void;
+  onToggle: () => void;
+  onRetry: () => void;
+}) {
+  return (
+    <section className="youtube-transcript" aria-label="Synchronized bilingual transcript">
+      {models.map((model, index) => (
+        <YouTubeTranscriptRow
+          key={model.segment.id}
+          model={model}
+          active={index === activeIndex}
+          activeFrenchIndex={index === activeIndex ? activeFrenchIndex : -1}
+          activeEnglishIndex={index === activeIndex ? activeEnglishIndex : -1}
+          activePlaying={index === activeIndex && activePlaying}
+          activeRef={activeRef}
+          onSeek={onSeek}
+          onToggle={onToggle}
+        />
+      ))}
+      {loadStatus === 'loading' && (
+        <div className="youtube-empty">Loading the bilingual transcript…</div>
+      )}
+      {loadStatus === 'error' && (
+        <div className="youtube-empty">
+          <p>The synchronized transcript could not be loaded.</p>
+          <button type="button" onClick={onRetry}>Try again</button>
+        </div>
+      )}
+    </section>
+  );
+});
+
+const StudioTranscriptRow = memo(function StudioTranscriptRow({
+  model,
+  index,
+  state,
+  activeFrenchIndex,
+  activeEnglishIndex,
+  activePlaying,
+  showEnglish,
+  activeRef,
+  onSeek,
+  onToggleSegment,
+}: {
+  model: TranscriptRowModel;
+  index: number;
+  state: 'active' | 'complete' | 'upcoming';
+  activeFrenchIndex: number;
+  activeEnglishIndex: number;
+  activePlaying: boolean;
+  showEnglish: boolean;
+  activeRef: React.RefObject<HTMLElement | null>;
+  onSeek: (time: number, autoplay?: boolean) => void;
+  onToggleSegment: (time: number, active: boolean) => void;
+}) {
+  const { segment, words, englishPhrases } = model;
+  const active = state === 'active';
+  return (
+    <section
+      ref={active ? activeRef : undefined}
+      className={`lyrics-paragraph lyrics-paragraph--${state}`}
+    >
+      <div className="lyrics-meta">
+        <button
+          onClick={() => onToggleSegment(segment.start, active)}
+          aria-label={active && activePlaying ? 'Pause playback' : `Play paragraph ${index + 1}`}
+        >
+          {active && activePlaying ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
+        </button>
+        <time>{formatTime(segment.start)}</time>
+      </div>
+
+      <div className="lyrics-french">
+        {segment.speaker && <span className="lyrics-speaker">{segment.speaker}</span>}
+        <p lang="fr">
+          {words.map((word, wordIndex) => (
+            <button
+              key={`${segment.id}-word-${wordIndex}`}
+              className={`word ${active && wordIndex === activeFrenchIndex ? 'word--active' : ''}`}
+              onClick={() => onSeek(word.start, true)}
+              title={`Play from ${formatTime(word.start)}`}
+            >
+              {word.word}
+            </button>
+          ))}
+        </p>
+      </div>
+
+      {showEnglish && (
+        <div className="lyrics-english" lang="en">
+          {englishPhrases.map((phrase, phraseIndex) => (
+            <button
+              key={`${segment.id}-english-${phraseIndex}`}
+              className={`english-phrase ${active && phraseIndex === activeEnglishIndex ? 'english-phrase--active' : ''}`}
+              onClick={() => onSeek(phrase.sourceTime ?? phrase.start, true)}
+              title={`Play the matching French from ${formatTime(phrase.sourceTime ?? phrase.start)}`}
+            >
+              {phrase.phrase}
+            </button>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+});
+
+const StudioTranscriptFlow = memo(function StudioTranscriptFlow({
+  models,
+  activeIndex,
+  completedThroughIndex,
+  activeFrenchIndex,
+  activeEnglishIndex,
+  activePlaying,
+  showEnglish,
+  activeRef,
+  onSeek,
+  onToggleSegment,
+}: {
+  models: TranscriptRowModel[];
+  activeIndex: number;
+  completedThroughIndex: number;
+  activeFrenchIndex: number;
+  activeEnglishIndex: number;
+  activePlaying: boolean;
+  showEnglish: boolean;
+  activeRef: React.RefObject<HTMLElement | null>;
+  onSeek: (time: number, autoplay?: boolean) => void;
+  onToggleSegment: (time: number, active: boolean) => void;
+}) {
+  return (
+    <div className="lyrics-flow">
+      {models.map((model, index) => (
+        <StudioTranscriptRow
+          key={model.segment.id}
+          model={model}
+          index={index}
+          state={index === activeIndex ? 'active' : index <= completedThroughIndex ? 'complete' : 'upcoming'}
+          activeFrenchIndex={index === activeIndex ? activeFrenchIndex : -1}
+          activeEnglishIndex={index === activeIndex ? activeEnglishIndex : -1}
+          activePlaying={index === activeIndex && activePlaying}
+          showEnglish={showEnglish}
+          activeRef={activeRef}
+          onSeek={onSeek}
+          onToggleSegment={onToggleSegment}
+        />
+      ))}
+    </div>
+  );
+});
+
+const Cover = memo(function Cover({ episode, large = false }: { episode: Episode; large?: boolean }) {
   if (episode.cover) {
     return (
       <div className={`cover-art cover-art--photo ${large ? 'cover-art--large' : ''}`}>
@@ -585,13 +849,26 @@ function Cover({ episode, large = false }: { episode: Episode; large?: boolean }
       <span className="cover-wave">⌁⌁⌁</span>
     </div>
   );
-}
+});
 
 export default function Home() {
+  // Media element refs are the bridge between React state and the two real
+  // players: a native <audio> element for podcasts/dictations and YouTube's
+  // embedded iframe for channel videos.
   const audioRef = useRef<HTMLAudioElement>(null);
   const activeRef = useRef<HTMLElement>(null);
   const youtubeMountRef = useRef<HTMLIFrameElement>(null);
   const youtubeActiveRef = useRef<HTMLElement>(null);
+  const youtubeDataCacheRef = useRef(new Map<string, YouTubeLesson>());
+  const youtubeDataPromiseRef = useRef(new Map<string, Promise<YouTubeLesson>>());
+  // A click may arrive before the YouTube iframe API is ready. Remember the
+  // latest intent and replay it as soon as the iframe sends its first update.
+  const youtubePendingCommandRef = useRef<{
+    videoId: string;
+    time?: number;
+    playing: boolean;
+  } | null>(null);
+  const episodeRequestRef = useRef(0);
   const historyIndexRef = useRef(0);
   const [view, setView] = useState<View>('sources');
   const [selectedEpisode, setSelectedEpisode] = useState(featuredEpisode);
@@ -606,19 +883,59 @@ export default function Home() {
   const [showEnglish, setShowEnglish] = useState(true);
   const [followAlong, setFollowAlong] = useState(true);
   const [notice, setNotice] = useState('');
-  const [youtubeData, setYoutubeData] = useState<YouTubePrototype | null>(null);
-  const [youtubeLoadStatus, setYoutubeLoadStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [selectedYouTubeVideoId, setSelectedYouTubeVideoId] = useState(
+    defaultYouTubeVideo.id,
+  );
+  const [youtubeData, setYoutubeData] = useState<YouTubeLesson | null>(null);
+  const [youtubeLoadStatus, setYoutubeLoadStatus] = useState<
+    'idle' | 'loading' | 'ready' | 'error'
+  >('idle');
   const [youtubeRequestKey, setYoutubeRequestKey] = useState(0);
   const [youtubeTime, setYoutubeTime] = useState(0);
   const [youtubeReady, setYoutubeReady] = useState(false);
   const [youtubePlaying, setYoutubePlaying] = useState(false);
   const [showYoutubeVideo, setShowYoutubeVideo] = useState(true);
+  const [youtubeTranscriptBrowsing, setYoutubeTranscriptBrowsing] = useState(false);
+  const [youtubeQuery, setYoutubeQuery] = useState('');
+  const [youtubeOrder, setYoutubeOrder] = useState<'newest' | 'oldest'>('newest');
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all');
 
-  const navigateToView = useCallback((nextView: View) => {
+  const selectedYouTubeVideo = useMemo(
+    () =>
+      youtubeVideos.find((video) => video.id === selectedYouTubeVideoId) ??
+      defaultYouTubeVideo,
+    [selectedYouTubeVideoId],
+  );
+  const selectedYouTubeData = useMemo(
+    () => youtubeData?.video.id === selectedYouTubeVideo.id ? youtubeData : null,
+    [selectedYouTubeVideo, youtubeData],
+  );
+  const youtubeTranscriptModels = useMemo<TranscriptRowModel[]>(
+    () => (selectedYouTubeData?.segments ?? []).map((segment) => ({
+      segment,
+      words: wordTimeline(segment),
+      englishPhrases: youtubeEnglishPhraseTimeline(segment),
+    })),
+    [selectedYouTubeData],
+  );
+
+  // Views stay inside one React page, but are mirrored into browser history so
+  // Back, Forward, and the Mac trackpad back gesture behave like normal pages.
+  const navigateToView = useCallback((
+    nextView: View,
+    options?: { youtubeVideoId?: string },
+  ) => {
     const nextIndex = historyIndexRef.current + 1;
+    const nextState: AppHistoryState = {
+      ecouter: true,
+      view: nextView,
+      index: nextIndex,
+    };
+    if (nextView === 'youtube' && options?.youtubeVideoId) {
+      nextState.youtubeVideoId = options.youtubeVideoId;
+    }
     window.history.pushState(
-      { ecouter: true, view: nextView, index: nextIndex },
+      nextState,
       '',
       window.location.href,
     );
@@ -627,7 +944,7 @@ export default function Home() {
   }, []);
 
   const backToView = useCallback((fallbackView: View) => {
-    const state = window.history.state as { ecouter?: boolean; index?: number } | null;
+    const state = window.history.state as AppHistoryState | null;
     if (state?.ecouter && Number(state.index) > 0) {
       window.history.back();
       return;
@@ -651,20 +968,37 @@ export default function Home() {
       'youtube',
       'studio',
     ];
-    const initial = window.history.state as
-      | { ecouter?: boolean; view?: View; index?: number }
-      | null;
+    const initial = window.history.state as AppHistoryState | null;
     if (initial?.ecouter && initial.view && validViews.includes(initial.view)) {
       historyIndexRef.current = Number(initial.index) || 0;
       const restoredView = initial.view === 'studio' ? 'sources' : initial.view;
-      if (restoredView !== initial.view) {
+      const restoredVideo = restoredView === 'youtube'
+        ? youtubeVideos.find((video) => video.id === initial.youtubeVideoId) ?? defaultYouTubeVideo
+        : null;
+      if (
+        restoredView !== initial.view ||
+        (restoredVideo && restoredVideo.id !== initial.youtubeVideoId)
+      ) {
         window.history.replaceState(
-          { ecouter: true, view: restoredView, index: historyIndexRef.current },
+          {
+            ecouter: true,
+            view: restoredView,
+            index: historyIndexRef.current,
+            ...(restoredVideo ? { youtubeVideoId: restoredVideo.id } : {}),
+          },
           '',
           window.location.href,
         );
       }
-      queueMicrotask(() => setView(restoredView));
+      queueMicrotask(() => {
+        if (restoredVideo) {
+          const cached = youtubeDataCacheRef.current.get(restoredVideo.id);
+          setSelectedYouTubeVideoId(restoredVideo.id);
+          setYoutubeData(cached ?? null);
+          setYoutubeLoadStatus(cached ? 'ready' : 'loading');
+        }
+        setView(restoredView);
+      });
     } else {
       window.history.replaceState(
         { ecouter: true, view: 'sources', index: 0 },
@@ -674,9 +1008,30 @@ export default function Home() {
     }
 
     const handlePopState = (event: PopStateEvent) => {
-      const state = event.state as { ecouter?: boolean; view?: View; index?: number } | null;
+      const state = event.state as AppHistoryState | null;
       if (!state?.ecouter || !state.view || !validViews.includes(state.view)) return;
       historyIndexRef.current = Number(state.index) || 0;
+      youtubePendingCommandRef.current = null;
+      if (state.view === 'youtube') {
+        const restoredVideo = youtubeVideos.find(
+          (video) => video.id === state.youtubeVideoId,
+        ) ?? defaultYouTubeVideo;
+        const cached = youtubeDataCacheRef.current.get(restoredVideo.id);
+        setSelectedYouTubeVideoId(restoredVideo.id);
+        setYoutubeData(cached ?? null);
+        setYoutubeLoadStatus(cached ? 'ready' : 'loading');
+        setYoutubeTime(0);
+        setYoutubeReady(false);
+        setYoutubePlaying(false);
+        setYoutubeTranscriptBrowsing(false);
+        if (state.youtubeVideoId !== restoredVideo.id) {
+          window.history.replaceState(
+            { ...state, youtubeVideoId: restoredVideo.id },
+            '',
+            window.location.href,
+          );
+        }
+      }
       setView(state.view);
       window.scrollTo({ top: 0 });
     };
@@ -688,34 +1043,70 @@ export default function Home() {
     if (view !== 'studio') audioRef.current?.pause();
   }, [view]);
 
-  useEffect(() => {
-    if (youtubeData) return;
-    const controller = new AbortController();
-    let cancelled = false;
-    void fetch('/data/youtube/leo-posture.json', { signal: controller.signal })
+  const loadYouTubeLesson = useCallback((video: YouTubeVideo) => {
+    // Cache completed requests and share in-flight requests. Hover-prefetching
+    // and opening a card can therefore never download the same transcript twice.
+    const cached = youtubeDataCacheRef.current.get(video.id);
+    if (cached) return Promise.resolve(cached);
+
+    const pending = youtubeDataPromiseRef.current.get(video.id);
+    if (pending) return pending;
+
+    const request = fetch(video.dataPath)
       .then((response) => {
         if (!response.ok) throw new Error(`Video data returned ${response.status}`);
-        return response.json() as Promise<YouTubePrototype>;
+        return response.json() as Promise<YouTubeLesson>;
       })
+      .then((data) => {
+        if (data.video?.id !== video.id || !Array.isArray(data.segments)) {
+          throw new Error('The video transcript does not match its catalog entry.');
+        }
+        youtubeDataCacheRef.current.set(video.id, data);
+        return data;
+      })
+      .finally(() => {
+        youtubeDataPromiseRef.current.delete(video.id);
+      });
+
+    youtubeDataPromiseRef.current.set(video.id, request);
+    return request;
+  }, []);
+
+  useEffect(() => {
+    if (view !== 'youtube') return;
+    let cancelled = false;
+    const cached = youtubeDataCacheRef.current.get(selectedYouTubeVideo.id);
+    setYoutubeData(cached ?? null);
+    setYoutubeLoadStatus(cached ? 'ready' : 'loading');
+    setNotice('');
+
+    void loadYouTubeLesson(selectedYouTubeVideo)
       .then((data) => {
         if (!cancelled) {
           setYoutubeData(data);
           setYoutubeLoadStatus('ready');
         }
       })
-      .catch((error: unknown) => {
-        if (!cancelled && !(error instanceof DOMException && error.name === 'AbortError')) {
+      .catch(() => {
+        if (!cancelled) {
           setYoutubeLoadStatus('error');
           setNotice('The YouTube transcript could not be opened.');
         }
       });
     return () => {
       cancelled = true;
-      controller.abort();
     };
-  }, [youtubeData, youtubeRequestKey]);
+  }, [loadYouTubeLesson, selectedYouTubeVideo, view, youtubeRequestKey]);
+
+  const retryYouTubeTranscript = useCallback(() => {
+    youtubeDataCacheRef.current.delete(selectedYouTubeVideo.id);
+    youtubeDataPromiseRef.current.delete(selectedYouTubeVideo.id);
+    setYoutubeRequestKey((value) => value + 1);
+  }, [selectedYouTubeVideo.id]);
 
   const sendYouTubeMessage = useCallback((message: Record<string, unknown>) => {
+    // YouTube's iframe is cross-origin, so playback is controlled through the
+    // documented postMessage API rather than by touching the iframe's DOM.
     youtubeMountRef.current?.contentWindow?.postMessage(
       JSON.stringify({ ...message, id: 'ecouter-youtube-player' }),
       'https://www.youtube.com',
@@ -727,7 +1118,18 @@ export default function Home() {
   }, [sendYouTubeMessage]);
 
   useEffect(() => {
-    if (view !== 'youtube' || !youtubeData) return;
+    if (view !== 'youtube') return;
+
+    // The iframe reports currentTime and playerState. Those two values drive
+    // the play/pause icon, French word underline, and English word underline.
+    let clock: number | null = null;
+    let connectionTimeout: number | null = null;
+    const stopConnecting = () => {
+      if (clock !== null) window.clearInterval(clock);
+      if (connectionTimeout !== null) window.clearTimeout(connectionTimeout);
+      clock = null;
+      connectionTimeout = null;
+    };
 
     const handlePlayerMessage = (event: MessageEvent) => {
       if (event.source !== youtubeMountRef.current?.contentWindow) return;
@@ -747,9 +1149,11 @@ export default function Home() {
         info?: { currentTime?: unknown; playerState?: unknown };
       }).info;
       if (!info) return;
+      const hasPlayerUpdate =
+        (typeof info.currentTime === 'number' && Number.isFinite(info.currentTime)) ||
+        typeof info.playerState === 'number';
       if (typeof info.currentTime === 'number' && Number.isFinite(info.currentTime)) {
         const nextTime = info.currentTime;
-        setYoutubeReady(true);
         setYoutubeTime((previous) =>
           Math.abs(previous - nextTime) < 0.03 ? previous : nextTime,
         );
@@ -757,51 +1161,158 @@ export default function Home() {
       if (typeof info.playerState === 'number') {
         setYoutubePlaying(info.playerState === 1);
       }
+      if (hasPlayerUpdate) {
+        stopConnecting();
+        setYoutubeReady(true);
+        const pending = youtubePendingCommandRef.current?.videoId === selectedYouTubeVideoId
+          ? youtubePendingCommandRef.current
+          : null;
+        youtubePendingCommandRef.current = null;
+        if (pending) {
+          if (pending.time !== undefined) {
+            sendYouTubeMessage({
+              event: 'command',
+              func: 'seekTo',
+              args: [pending.time, true],
+            });
+          }
+          sendYouTubeMessage({
+            event: 'command',
+            func: pending.playing ? 'playVideo' : 'pauseVideo',
+            args: [],
+          });
+        }
+      }
     };
 
     window.addEventListener('message', handlePlayerMessage);
     connectYouTubePlayer();
-    const clock = window.setInterval(connectYouTubePlayer, 250);
+    clock = window.setInterval(connectYouTubePlayer, 250);
+    connectionTimeout = window.setTimeout(stopConnecting, 15_000);
 
     return () => {
-      window.clearInterval(clock);
+      stopConnecting();
       window.removeEventListener('message', handlePlayerMessage);
+      youtubePendingCommandRef.current = null;
       setYoutubeReady(false);
     };
-  }, [connectYouTubePlayer, view, youtubeData]);
+  }, [connectYouTubePlayer, selectedYouTubeVideoId, sendYouTubeMessage, view]);
 
-  const youtubeActiveSegment = useMemo(() => {
-    const segments = youtubeData?.segments ?? [];
-    return segments.find(
-      (segment) => youtubeTime >= segment.start && youtubeTime < segment.end,
-    ) ?? (youtubeTime < (segments[0]?.start ?? 0) ? segments[0] : undefined);
-  }, [youtubeData, youtubeTime]);
+  const youtubeActiveIndex = useMemo(() => {
+    // First choose the active paragraph, then choose one word on each side.
+    // Keeping these calculations separate avoids changing paragraph font weight
+    // on every word and prevents the visually "jumping" transcript.
+    const matched = youtubeTranscriptModels.findIndex(({ segment }) =>
+      youtubeTime >= segment.start && youtubeTime < segment.end,
+    );
+    if (matched >= 0) return matched;
+    return youtubeTime < (youtubeTranscriptModels[0]?.segment.start ?? 0) ? 0 : -1;
+  }, [youtubeTime, youtubeTranscriptModels]);
+  const youtubeActiveModel = youtubeActiveIndex >= 0
+    ? youtubeTranscriptModels[youtubeActiveIndex]
+    : undefined;
+  const youtubeActiveSegment = youtubeActiveModel?.segment;
+  const youtubeActiveFrenchIndex = useMemo(
+    () => youtubeActiveModel?.words.findIndex(
+      (word) => youtubeTime >= word.start && youtubeTime < word.end,
+    ) ?? -1,
+    [youtubeActiveModel, youtubeTime],
+  );
+  const youtubeActiveEnglishIndex = useMemo(
+    () => youtubeActiveModel?.englishPhrases.findIndex(
+      (phrase) => youtubeTime >= phrase.start && youtubeTime < phrase.end,
+    ) ?? -1,
+    [youtubeActiveModel, youtubeTime],
+  );
+  const youtubeHasStarted = youtubePlaying || youtubeTime > 0;
 
   useEffect(() => {
+    const activeRow = youtubeActiveRef.current;
     if (
-      view === 'youtube' &&
-      youtubeActiveSegment &&
-      youtubeActiveRef.current
-    ) {
-      youtubeActiveRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-  }, [view, youtubeActiveSegment]);
+      view !== 'youtube' ||
+      !youtubeActiveSegment ||
+      !activeRow ||
+      !youtubeHasStarted ||
+      youtubeTranscriptBrowsing
+    ) return;
+
+    // Auto-follow is normal document scrolling, not a sticky/floating player.
+    // The video naturally leaves the viewport when the learner reads ahead.
+    const frame = window.requestAnimationFrame(() => {
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      activeRow.scrollIntoView({
+        behavior: reduceMotion ? 'auto' : 'smooth',
+        block: 'center',
+      });
+    });
+
+    return () => window.cancelAnimationFrame(frame);
+  }, [view, youtubeActiveSegment, youtubeHasStarted, youtubeTranscriptBrowsing]);
+
+  useEffect(() => {
+    if (view !== 'youtube') return;
+    // Any deliberate scrolling means "I am reading ahead." Pause auto-follow
+    // until the learner uses the Back to current line control.
+    const pauseAutomaticFollowing = () => setYoutubeTranscriptBrowsing(true);
+    const pauseForScrollKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (
+        target?.isContentEditable ||
+        ['INPUT', 'TEXTAREA', 'SELECT'].includes(target?.tagName ?? '')
+      ) return;
+      if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(event.key)) {
+        pauseAutomaticFollowing();
+      }
+    };
+    window.addEventListener('wheel', pauseAutomaticFollowing, { passive: true });
+    window.addEventListener('touchstart', pauseAutomaticFollowing, { passive: true });
+    window.addEventListener('keydown', pauseForScrollKey);
+    return () => {
+      window.removeEventListener('wheel', pauseAutomaticFollowing);
+      window.removeEventListener('touchstart', pauseAutomaticFollowing);
+      window.removeEventListener('keydown', pauseForScrollKey);
+    };
+  }, [view]);
 
   const seekYouTube = useCallback((time: number) => {
+    setYoutubeTranscriptBrowsing(false);
+    setYoutubeTime(time);
+    if (!youtubeReady) {
+      youtubePendingCommandRef.current = {
+        videoId: selectedYouTubeVideoId,
+        time,
+        playing: true,
+      };
+      setYoutubePlaying(true);
+      return;
+    }
     sendYouTubeMessage({ event: 'command', func: 'seekTo', args: [time, true] });
     sendYouTubeMessage({ event: 'command', func: 'playVideo', args: [] });
     setYoutubePlaying(true);
-    setYoutubeTime(time);
-  }, [sendYouTubeMessage]);
+  }, [selectedYouTubeVideoId, sendYouTubeMessage, youtubeReady]);
 
   const toggleYouTubePlayback = useCallback(() => {
+    if (!youtubeReady) {
+      const pending = youtubePendingCommandRef.current?.videoId === selectedYouTubeVideoId
+        ? youtubePendingCommandRef.current
+        : null;
+      const nextPlaying = !(pending?.playing ?? youtubePlaying);
+      youtubePendingCommandRef.current = {
+        videoId: selectedYouTubeVideoId,
+        time: pending?.time,
+        playing: nextPlaying,
+      };
+      setYoutubePlaying(nextPlaying);
+      return;
+    }
+    const nextPlaying = !youtubePlaying;
     sendYouTubeMessage({
       event: 'command',
-      func: youtubePlaying ? 'pauseVideo' : 'playVideo',
+      func: nextPlaying ? 'playVideo' : 'pauseVideo',
       args: [],
     });
-    setYoutubePlaying((playingNow) => !playingNow);
-  }, [sendYouTubeMessage, youtubePlaying]);
+    setYoutubePlaying(nextPlaying);
+  }, [selectedYouTubeVideoId, sendYouTubeMessage, youtubePlaying, youtubeReady]);
 
   useEffect(() => {
     if (view !== 'youtube') return;
@@ -809,9 +1320,13 @@ export default function Home() {
     const handlePlaybackShortcut = (event: KeyboardEvent) => {
       if (event.code !== 'Space' || event.repeat) return;
       const target = event.target as HTMLElement | null;
+      const playbackSurface = target?.closest(
+        '.youtube-audio-player button, .youtube-transcript button',
+      );
       if (
         target?.isContentEditable ||
-        ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A'].includes(target?.tagName ?? '')
+        ['INPUT', 'TEXTAREA', 'SELECT', 'A'].includes(target?.tagName ?? '') ||
+        (target?.tagName === 'BUTTON' && !playbackSurface)
       ) return;
       event.preventDefault();
       toggleYouTubePlayback();
@@ -820,6 +1335,81 @@ export default function Home() {
     window.addEventListener('keydown', handlePlaybackShortcut);
     return () => window.removeEventListener('keydown', handlePlaybackShortcut);
   }, [toggleYouTubePlayback, view]);
+
+  const filteredYouTubeVideos = useMemo(() => {
+    const normalized = youtubeQuery.trim().toLocaleLowerCase('fr');
+    const matches = youtubeVideos.filter((video) =>
+      !normalized ||
+      `${video.title} ${video.uploadDate}`.toLocaleLowerCase('fr').includes(normalized),
+    );
+    return youtubeOrder === 'newest' ? matches : [...matches].reverse();
+  }, [youtubeOrder, youtubeQuery]);
+
+  const prepareYouTubeVideo = useCallback((video: YouTubeVideo) => {
+    // All entry paths—thumbnail click, previous, and next—reset the same state
+    // here, which prevents one video's time/readiness leaking into another.
+    if (video.status !== 'ready') {
+      setNotice('This video does not currently provide a usable French transcript.');
+      return false;
+    }
+    setSelectedYouTubeVideoId(video.id);
+    const cached = youtubeDataCacheRef.current.get(video.id);
+    setYoutubeData(cached ?? null);
+    setYoutubeLoadStatus(cached ? 'ready' : 'loading');
+    setYoutubeTime(0);
+    setYoutubeReady(false);
+    setYoutubePlaying(false);
+    setYoutubeTranscriptBrowsing(false);
+    youtubePendingCommandRef.current = null;
+    setNotice('');
+    return true;
+  }, []);
+
+  const openYouTubeVideo = useCallback((video: YouTubeVideo) => {
+    if (!prepareYouTubeVideo(video)) return;
+    navigateToView('youtube', { youtubeVideoId: video.id });
+    window.scrollTo({ top: 0 });
+  }, [navigateToView, prepareYouTubeVideo]);
+
+  const switchYouTubeVideo = useCallback((video: YouTubeVideo) => {
+    if (!prepareYouTubeVideo(video)) return;
+    const currentState = window.history.state as AppHistoryState | null;
+    window.history.replaceState(
+      {
+        ...currentState,
+        ecouter: true,
+        view: 'youtube',
+        index: historyIndexRef.current,
+        youtubeVideoId: video.id,
+      },
+      '',
+      window.location.href,
+    );
+    window.scrollTo({ top: 0 });
+  }, [prepareYouTubeVideo]);
+
+  const prefetchYouTubeVideo = useCallback((video: YouTubeVideo) => {
+    if (video.status !== 'ready') return;
+    void loadYouTubeLesson(video).catch(() => {
+      // A foreground retry still runs when the learner opens the video.
+    });
+  }, [loadYouTubeLesson]);
+
+  const selectedYouTubeVideoIndex = playableYouTubeVideos.findIndex(
+    (video) => video.id === selectedYouTubeVideo.id,
+  );
+  const previousYouTubeVideo = selectedYouTubeVideoIndex >= 0
+    ? playableYouTubeVideos[selectedYouTubeVideoIndex + 1]
+    : undefined;
+  const nextYouTubeVideo = selectedYouTubeVideoIndex > 0
+    ? playableYouTubeVideos[selectedYouTubeVideoIndex - 1]
+    : undefined;
+
+  useEffect(() => {
+    if (view !== 'youtube') return;
+    if (previousYouTubeVideo) prefetchYouTubeVideo(previousYouTubeVideo);
+    if (nextYouTubeVideo) prefetchYouTubeVideo(nextYouTubeVideo);
+  }, [nextYouTubeVideo, prefetchYouTubeVideo, previousYouTubeVideo, view]);
 
   const filteredEpisodes = useMemo(() => {
     const normalized = query.trim().toLowerCase();
@@ -868,21 +1458,43 @@ export default function Home() {
       }));
   }, [filteredDictationEpisodes, order]);
 
-  const activeSegment = useMemo(() => {
-    const segments = selectedEpisode.segments ?? [];
-    const matched = segments.find(
-      (segment) => currentTime >= segment.start && currentTime < segment.end,
+  const studioTranscriptModels = useMemo<TranscriptRowModel[]>(
+    () => (selectedEpisode.segments ?? []).map((segment) => ({
+      segment,
+      words: wordTimeline(segment),
+      englishPhrases: englishPhraseTimeline(segment),
+    })),
+    [selectedEpisode.segments],
+  );
+  const activeSegmentIndex = useMemo(() => {
+    const matched = studioTranscriptModels.findIndex(({ segment }) =>
+      currentTime >= segment.start && currentTime < segment.end,
     );
-    if (matched || segments.length === 0) return matched;
-    return currentTime < segments[0].start ? segments[0] : undefined;
-  }, [currentTime, selectedEpisode]);
-
-  const activeWord = useMemo(() => {
-    if (!activeSegment) return undefined;
-    return wordTimeline(activeSegment).find(
+    if (matched >= 0) return matched;
+    return currentTime < (studioTranscriptModels[0]?.segment.start ?? 0) ? 0 : -1;
+  }, [currentTime, studioTranscriptModels]);
+  const activeSegmentModel = activeSegmentIndex >= 0
+    ? studioTranscriptModels[activeSegmentIndex]
+    : undefined;
+  const activeSegment = activeSegmentModel?.segment;
+  const activeFrenchIndex = useMemo(
+    () => activeSegmentModel?.words.findIndex(
       (word) => currentTime >= word.start && currentTime < word.end,
-    );
-  }, [activeSegment, currentTime]);
+    ) ?? -1,
+    [activeSegmentModel, currentTime],
+  );
+  const activeEnglishIndex = useMemo(
+    () => activeSegmentModel?.englishPhrases.findIndex(
+      (phrase) => currentTime >= phrase.start && currentTime < phrase.end,
+    ) ?? -1,
+    [activeSegmentModel, currentTime],
+  );
+  const completedThroughIndex = useMemo(() => {
+    for (let index = studioTranscriptModels.length - 1; index >= 0; index -= 1) {
+      if (currentTime >= studioTranscriptModels[index].segment.end) return index;
+    }
+    return -1;
+  }, [currentTime, studioTranscriptModels]);
 
   const seek = useCallback((time: number, autoplay = false) => {
     const audio = audioRef.current;
@@ -892,6 +1504,15 @@ export default function Home() {
     setCurrentTime(next);
     if (autoplay) void audio.play();
   }, []);
+
+  const toggleSegmentPlayback = useCallback((time: number, active: boolean) => {
+    const audio = audioRef.current;
+    if (active && audio && !audio.paused) {
+      audio.pause();
+      return;
+    }
+    seek(time, true);
+  }, [seek]);
 
   const togglePlayback = useCallback(async () => {
     const audio = audioRef.current;
@@ -957,21 +1578,27 @@ export default function Home() {
   }, [playing]);
 
   useEffect(() => {
+    if (view !== 'studio') return;
     const handleKeys = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement;
-      if (target.tagName === 'INPUT' || target.tagName === 'SELECT') return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target?.isContentEditable ||
+        ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A'].includes(target?.tagName ?? '')
+      ) return;
       if (event.code === 'Space') {
         event.preventDefault();
         void togglePlayback();
       }
-      if (event.code === 'ArrowLeft') seek(currentTime - 5);
-      if (event.code === 'ArrowRight') seek(currentTime + 5);
+      const playbackTime = audioRef.current?.currentTime ?? 0;
+      if (event.code === 'ArrowLeft') seek(playbackTime - 5);
+      if (event.code === 'ArrowRight') seek(playbackTime + 5);
     };
     window.addEventListener('keydown', handleKeys);
     return () => window.removeEventListener('keydown', handleKeys);
-  }, [currentTime, seek, togglePlayback]);
+  }, [seek, togglePlayback, view]);
 
   const openEpisode = async (episode: Episode) => {
+    const requestId = ++episodeRequestRef.current;
     const episodeKey = episode.id;
     setLoadingEpisode(episodeKey);
     setNotice('');
@@ -981,14 +1608,16 @@ export default function Home() {
       );
       if (!response.ok) throw new Error(`Episode data returned ${response.status}`);
       const data = (await response.json()) as { segments: Segment[] };
+      if (requestId !== episodeRequestRef.current) return;
       setSelectedEpisode({ ...episode, segments: data.segments });
       if (view !== 'studio') navigateToView('studio');
       setCurrentTime(0);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch {
+      if (requestId !== episodeRequestRef.current) return;
       setNotice(`${episodeDisplayTitle(episode)} is still being prepared. Please try again shortly.`);
     } finally {
-      setLoadingEpisode(null);
+      if (requestId === episodeRequestRef.current) setLoadingEpisode(null);
     }
   };
 
@@ -1069,7 +1698,7 @@ export default function Home() {
                   aria-label="Browse videos from Leo French Teacher"
                   onClick={() => navigateToView('youtube-channel')}
                 >
-                  <img src={YOUTUBE_PROTOTYPE_THUMBNAIL} alt="" loading="eager" />
+                  <img src={defaultYouTubeVideo.thumbnailUrl} alt="" loading="eager" />
                   <span className="source-channel-card__copy">
                     <small>Comprehensible French</small>
                     <strong>Leo French Teacher</strong>
@@ -1114,108 +1743,109 @@ export default function Home() {
     return (
       <main className="youtube-channel-page">
         <div className="youtube-channel-shell">
-        <header className="youtube-channel-header">
-          <button className="brand" onClick={() => backToView('sources')} aria-label="Back to channels">
-            <span className="brand-wordmark">Écouter<em aria-hidden="true">!</em></span>
-          </button>
-          <button className="source-back" onClick={() => backToView('sources')}>
-            <ArrowLeft /> All channels
-          </button>
-        </header>
-
-        <section className="youtube-channel-profile" aria-labelledby="channel-title">
-          <div className="youtube-channel-profile__art">
-            <span className="youtube-channel-wave" aria-hidden="true" />
-            <img src={YOUTUBE_PROTOTYPE_THUMBNAIL} alt="" loading="eager" />
-            <span className="youtube-channel-wave youtube-channel-wave--right" aria-hidden="true" />
-          </div>
-          <div className="youtube-channel-profile__copy">
-            <span className="section-label">YOUTUBE CHANNEL</span>
-            <h1 id="channel-title">Leo French Teacher</h1>
-            <p>Comprehensible French for real-life listening.</p>
-            <div className="youtube-channel-profile__meta">
-              <span>Comprehensible input</span>
-              <span>Intermediate</span>
-              <small>
-                {youtubeLoadStatus === 'ready'
-                  ? '1 video ready'
-                  : youtubeLoadStatus === 'error'
-                    ? 'Video unavailable'
-                    : 'Preparing video…'}
-              </small>
-              <a href="https://www.youtube.com/@LeoFrenchTeacher" target="_blank" rel="noreferrer">
-                <Video aria-hidden="true" /> Visit YouTube <ArrowRight aria-hidden="true" />
-              </a>
-            </div>
-          </div>
-        </section>
-
         <section className="youtube-channel-videos" aria-labelledby="videos-title">
           <div className="youtube-channel-videos__heading">
-            <h2 id="videos-title">Videos</h2>
-            <span>1 video</span>
+            <h1 id="videos-title">Videos</h1>
+            <span aria-live="polite">
+              {filteredYouTubeVideos.length} {filteredYouTubeVideos.length === 1 ? 'video' : 'videos'}
+            </span>
           </div>
-          <article className="youtube-channel-video" aria-labelledby="leo-posture-title">
-            <button
-              type="button"
-              className="youtube-channel-video__thumb"
-              aria-label="Watch and practise the posture video"
-              aria-describedby="leo-posture-status"
-              disabled={youtubeLoadStatus !== 'ready'}
-              onClick={() => navigateToView('youtube')}
-            >
-              <img
-                src={YOUTUBE_PROTOTYPE_THUMBNAIL}
-                alt=""
-                loading="eager"
+
+          <search className="filters youtube-channel-filters">
+            <label className="search-field" htmlFor="youtube-search">
+              <Search size={18} aria-hidden="true" />
+              <Input
+                id="youtube-search"
+                value={youtubeQuery}
+                onChange={(event) => setYoutubeQuery(event.target.value)}
+                placeholder="Search videos"
+                aria-label="Search Leo French Teacher videos"
               />
-              <span className="youtube-channel-video__play" aria-hidden="true"><Play /></span>
-              <time dateTime={`PT${youtubeData?.video.durationSeconds ?? 485}S`}>
-                {formatTime(youtubeData?.video.durationSeconds ?? 485)}
-              </time>
-            </button>
-            <div className="youtube-channel-video__copy">
-              <span className="youtube-channel-video__tag">Comprehensible input</span>
-              <h3
-                className="youtube-channel-video__title"
-                id="leo-posture-title"
+            </label>
+            <label className="select-field">
+              <span className="sr-only">Video order</span>
+              <select
+                value={youtubeOrder}
+                onChange={(event) => setYoutubeOrder(event.target.value as 'newest' | 'oldest')}
               >
-                {youtubeData?.video.title ?? 'Je parle de posture en français naturel (Comprehensible Input)'}
-              </h3>
-              <span className="youtube-channel-video__meta">Leo French Teacher · French captions</span>
-              <span className="ready-badge" id="leo-posture-status">
-                {youtubeLoadStatus === 'ready'
-                  ? <><Check size={12} /> Ready</>
-                  : youtubeLoadStatus === 'error'
-                    ? 'Transcript unavailable'
-                    : 'Preparing transcript…'}
-              </span>
-              {youtubeLoadStatus === 'error' ? (
-                <button
-                  type="button"
-                  className="youtube-channel-video__action"
-                  onClick={() => {
-                    setNotice('');
-                    setYoutubeLoadStatus('loading');
-                    setYoutubeRequestKey((value) => value + 1);
-                  }}
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+              </select>
+              <ChevronDown size={17} />
+            </label>
+          </search>
+
+          <div className="youtube-channel-video-grid">
+            {filteredYouTubeVideos.map((video, index) => {
+              const available = video.status === 'ready';
+              return (
+                <article
+                  className="youtube-channel-video"
+                  key={video.id}
                 >
-                  Try again <ArrowRight aria-hidden="true" />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="youtube-channel-video__action"
-                  aria-describedby="leo-posture-status"
-                  disabled={youtubeLoadStatus !== 'ready'}
-                  onClick={() => navigateToView('youtube')}
-                >
-                  {youtubeLoadStatus === 'ready' ? 'Watch & practise' : 'Preparing transcript…'}
-                  {youtubeLoadStatus === 'ready' && <ArrowRight aria-hidden="true" />}
-                </button>
-              )}
-            </div>
-          </article>
+                  {available ? (
+                    <button
+                      type="button"
+                      className="youtube-channel-video__thumb"
+                      onClick={() => openYouTubeVideo(video)}
+                      onMouseEnter={() => prefetchYouTubeVideo(video)}
+                      onFocus={() => prefetchYouTubeVideo(video)}
+                      aria-label={`Watch and practise ${video.title}`}
+                    >
+                      <img
+                        src={video.thumbnailUrl}
+                        alt=""
+                        loading={index < 6 ? 'eager' : 'lazy'}
+                      />
+                      <time dateTime={`PT${video.durationSeconds}S`}>
+                        {formatTime(video.durationSeconds)}
+                      </time>
+                    </button>
+                  ) : (
+                    <a
+                      className="youtube-channel-video__thumb"
+                      href={video.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={`${video.title}: transcript unavailable; watch on YouTube`}
+                    >
+                      <img
+                        src={video.thumbnailUrl}
+                        alt=""
+                        loading={index < 6 ? 'eager' : 'lazy'}
+                      />
+                      <time dateTime={`PT${video.durationSeconds}S`}>
+                        {formatTime(video.durationSeconds)}
+                      </time>
+                    </a>
+                  )}
+                  <div className="youtube-channel-video__copy">
+                    <h2 className="youtube-channel-video__title">{video.title}</h2>
+                    <span className="youtube-channel-video__meta">
+                      <time className="youtube-channel-video__date" dateTime={video.uploadDate}>
+                        {displayDate(video.uploadDate)}
+                      </time>
+                      <span className={`youtube-channel-video__caption${available ? '' : ' is-unavailable'}`}>
+                        {available
+                          ? video.captionKind === 'auto'
+                            ? 'Auto-captions'
+                            : 'Captions'
+                          : 'Unavailable'}
+                      </span>
+                    </span>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+
+          {filteredYouTubeVideos.length === 0 && (
+            <output className="empty-state">
+              <Search />
+              <h3>No videos match that search.</h3>
+              <button type="button" onClick={() => setYoutubeQuery('')}>Clear search</button>
+            </output>
+          )}
         </section>
         {notice && <button className="toast" onClick={() => setNotice('')}>{notice}<span>×</span></button>}
         </div>
@@ -1240,10 +1870,35 @@ export default function Home() {
             <div className="youtube-heading">
               <div>
                 <span className="section-label">VIDEO LESSON</span>
-                <h1 id="youtube-title">{youtubeData?.video.title ?? 'Opening the video…'}</h1>
-                <p>{youtubeData ? `${youtubeData.video.channel} · ${formatTime(youtubeData.video.durationSeconds)}` : 'Loading synchronized captions'}</p>
+                <h1 id="youtube-title">{selectedYouTubeVideo.title}</h1>
+                <p>
+                  {youtubeChannel.name} · {formatTime(selectedYouTubeVideo.durationSeconds)} ·{' '}
+                  {displayDate(selectedYouTubeVideo.uploadDate)}
+                </p>
               </div>
               <div className="youtube-options">
+                <div className="youtube-video-nav" aria-label="Video navigation">
+                  <button
+                    type="button"
+                    disabled={!previousYouTubeVideo}
+                    onClick={() => previousYouTubeVideo && switchYouTubeVideo(previousYouTubeVideo)}
+                    onMouseEnter={() => previousYouTubeVideo && prefetchYouTubeVideo(previousYouTubeVideo)}
+                    onFocus={() => previousYouTubeVideo && prefetchYouTubeVideo(previousYouTubeVideo)}
+                    aria-label="Previous video"
+                  >
+                    <ChevronsLeft />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!nextYouTubeVideo}
+                    onClick={() => nextYouTubeVideo && switchYouTubeVideo(nextYouTubeVideo)}
+                    onMouseEnter={() => nextYouTubeVideo && prefetchYouTubeVideo(nextYouTubeVideo)}
+                    onFocus={() => nextYouTubeVideo && prefetchYouTubeVideo(nextYouTubeVideo)}
+                    aria-label="Next video"
+                  >
+                    <ChevronsRight />
+                  </button>
+                </div>
                 <div className="youtube-option">
                   <Video /> Video
                   <Switch aria-label="Show video" checked={showYoutubeVideo} onCheckedChange={setShowYoutubeVideo} />
@@ -1254,15 +1909,15 @@ export default function Home() {
             <div className={`youtube-player-shell ${showYoutubeVideo ? '' : 'is-audio-only'}`}>
               <div className="youtube-player" aria-label="YouTube video player">
                 <iframe
+                  key={selectedYouTubeVideo.id}
                   ref={youtubeMountRef}
                   id="ecouter-youtube-player"
-                  title={youtubeData?.video.title ?? 'Leo French Teacher video'}
-                  src={`https://www.youtube.com/embed/${YOUTUBE_PROTOTYPE_VIDEO_ID}?enablejsapi=1&playsinline=1&rel=0&modestbranding=1&cc_load_policy=0`}
+                  title={selectedYouTubeVideo.title}
+                  src={`https://www.youtube.com/embed/${selectedYouTubeVideo.id}?enablejsapi=1&playsinline=1&rel=0&modestbranding=1&cc_load_policy=0`}
                   loading="eager"
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                   allowFullScreen
                   onLoad={() => {
-                    setYoutubeReady(true);
                     connectYouTubePlayer();
                   }}
                 />
@@ -1279,71 +1934,45 @@ export default function Home() {
                   </button>
                   <div>
                     <span>AUDIO ONLY</span>
-                    <strong>{youtubeActiveSegment?.french ?? youtubeData?.video.title ?? 'Leo French Teacher'}</strong>
+                    <strong>{youtubeActiveSegment?.french ?? selectedYouTubeVideo.title}</strong>
                     <progress
                       aria-label="Video progress"
-                      max={youtubeData?.video.durationSeconds ?? 1}
+                      max={selectedYouTubeVideo.durationSeconds || 1}
                       value={youtubeTime}
                     />
                   </div>
-                  <time>{formatTime(youtubeTime)} / {formatTime(youtubeData?.video.durationSeconds ?? 0)}</time>
+                  <time>{formatTime(youtubeTime)} / {formatTime(selectedYouTubeVideo.durationSeconds)}</time>
                 </div>
               )}
             </div>
 
-            <div className="youtube-columns-heading">
-              <span><BookOpenText /> Français</span>
-              <span><Languages /> English translation</span>
-            </div>
+            <div className="youtube-transcript-frame">
+              <div className="youtube-columns-heading">
+                <span><BookOpenText /> Français</span>
+                <span><Languages /> English translation</span>
+              </div>
 
-            <div className="youtube-transcript">
-              {youtubeData?.segments.map((segment) => {
-                const active = segment.id === youtubeActiveSegment?.id;
-                const englishPhrases = youtubeEnglishPhraseTimeline(segment);
-                const activeEnglishIndex = active
-                  ? englishPhrases.findIndex(
-                      (phrase) => youtubeTime >= phrase.start && youtubeTime < phrase.end,
-                    )
-                  : -1;
-                return (
-                  <article
-                    key={segment.id}
-                    className={`youtube-row ${active ? 'is-active' : ''}`}
-                    ref={active ? youtubeActiveRef : undefined}
-                  >
-                    <button
-                      className="youtube-time"
-                      onClick={() => active ? toggleYouTubePlayback() : seekYouTube(segment.start)}
-                      aria-label={active && youtubePlaying ? 'Pause playback' : `Play from ${formatTime(segment.start)}`}
-                    >
-                      {active && youtubePlaying ? <Pause /> : <Play />} {formatTime(segment.start)}
-                    </button>
-                    <p className="youtube-french" lang="fr">
-                      {segment.words?.map((word, index) => (
-                        <button
-                          key={`${segment.id}-fr-${index}`}
-                          className={youtubeTime >= word.start && youtubeTime < word.end ? 'is-current' : undefined}
-                          onClick={() => seekYouTube(word.start)}
-                        >
-                          {word.word}
-                        </button>
-                      ))}
-                    </p>
-                    <p className="youtube-english" lang="en">
-                      {englishPhrases.map((phrase, index) => (
-                        <button
-                          key={`${segment.id}-en-${index}`}
-                          className={index === activeEnglishIndex ? 'is-current' : undefined}
-                          onClick={() => seekYouTube(phrase.sourceTime ?? phrase.start)}
-                        >
-                          {phrase.phrase}{' '}
-                        </button>
-                      ))}
-                    </p>
-                  </article>
-                );
-              })}
-              {!youtubeData && <div className="youtube-empty">Loading the bilingual transcript…</div>}
+              <YouTubeTranscript
+                models={youtubeTranscriptModels}
+                activeIndex={youtubeActiveIndex}
+                activeFrenchIndex={youtubeActiveFrenchIndex}
+                activeEnglishIndex={youtubeActiveEnglishIndex}
+                activePlaying={youtubePlaying}
+                activeRef={youtubeActiveRef}
+                loadStatus={youtubeLoadStatus}
+                onSeek={seekYouTube}
+                onToggle={toggleYouTubePlayback}
+                onRetry={retryYouTubeTranscript}
+              />
+              {youtubeTranscriptBrowsing && youtubeActiveSegment && (
+                <button
+                  type="button"
+                  className="youtube-return-current"
+                  onClick={() => setYoutubeTranscriptBrowsing(false)}
+                >
+                  Back to current line
+                </button>
+              )}
             </div>
           </div>
         </section>
@@ -1409,7 +2038,7 @@ export default function Home() {
                     <button
                       type="button"
                       key={episode.id}
-                      className="episode-card episode-card--ready"
+                      className="episode-card"
                       onClick={() => void openEpisode(episode)}
                     >
                       <Cover episode={episode} />
@@ -1418,9 +2047,7 @@ export default function Home() {
                         <h3><span>{episode.number.toString().padStart(3, '0')}</span> {episode.title}</h3>
                         <div className="episode-footer">
                           <span>{levelLabel}</span>
-                          <span className="ready-badge">
-                            {loadingEpisode === episode.id ? 'Opening…' : <><Check size={12} /> Ready</>}
-                          </span>
+                          {loadingEpisode === episode.id && <span aria-live="polite">Opening…</span>}
                         </div>
                       </div>
                     </button>
@@ -1510,7 +2137,7 @@ export default function Home() {
               <button
                 type="button"
                 key={episode.number}
-                className="episode-card episode-card--ready"
+                className="episode-card"
                 onClick={() => void openEpisode(episode)}
               >
                 <Cover episode={episode} />
@@ -1519,9 +2146,7 @@ export default function Home() {
                   <h3><span>#{episode.number}</span> {episode.title}</h3>
                   <div className="episode-footer">
                     <span>{episode.topic}</span>
-                    <span className="ready-badge">
-                      {loadingEpisode === episode.id ? 'Opening…' : <><Check size={12} /> Ready</>}
-                    </span>
+                    {loadingEpisode === episode.id && <span aria-live="polite">Opening…</span>}
                   </div>
                 </div>
               </button>
@@ -1538,7 +2163,6 @@ export default function Home() {
     );
   }
 
-  const segments = selectedEpisode.segments ?? [];
   const sourceLibrary: View = selectedEpisode.source === 'dictation'
     ? selectedEpisode.dictationLevel === 'advanced'
       ? 'dictation-advanced'
@@ -1591,7 +2215,6 @@ export default function Home() {
         <div className="studio-title"><strong>{episodeDisplayTitle(selectedEpisode)}</strong></div>
         <div className="header-controls">
           <label htmlFor="english-toggle"><Languages /> English <Switch id="english-toggle" checked={showEnglish} onCheckedChange={setShowEnglish} /></label>
-          <Button variant="outline" size="icon" aria-label="Listening settings"><Settings2 /></Button>
         </div>
       </header>
 
@@ -1620,81 +2243,18 @@ export default function Home() {
             {showEnglish && <span><Languages /> English translation</span>}
           </div>
 
-          <div className="lyrics-flow">
-            {segments.map((segment, index) => {
-              const isActive = activeSegment?.id === segment.id;
-              const isComplete = currentTime >= segment.end;
-              const state = isActive ? 'active' : isComplete ? 'complete' : 'upcoming';
-              const words = wordTimeline(segment);
-              const englishPhrases = englishPhraseTimeline(segment);
-              const activeEnglishIndex = isActive
-                ? englishPhrases.findIndex(
-                    (phrase) => currentTime >= phrase.start && currentTime < phrase.end,
-                  )
-                : -1;
-
-              return (
-                <section
-                  key={segment.id}
-                  ref={isActive ? activeRef : undefined}
-                  className={`lyrics-paragraph lyrics-paragraph--${state}`}
-                >
-                  <div className="lyrics-meta">
-                    <button
-                      onClick={() => {
-                        if (isActive && playing) {
-                          audioRef.current?.pause();
-                        } else {
-                          seek(segment.start, true);
-                        }
-                      }}
-                      aria-label={isActive && playing ? 'Pause playback' : `Play paragraph ${index + 1}`}
-                    >
-                      {isActive && playing ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
-                    </button>
-                    <time>{formatTime(segment.start)}</time>
-                  </div>
-
-                  <div className="lyrics-french">
-                    {segment.speaker && <span className="lyrics-speaker">{segment.speaker}</span>}
-                    <p lang="fr">
-                      {words.map((word, wordIndex) => {
-                        const isCurrentWord = isActive && activeWord?.start === word.start;
-                        return (
-                          <button
-                            key={`${segment.id}-word-${wordIndex}`}
-                            className={`word ${isCurrentWord ? 'word--active' : ''}`}
-                            onClick={() => seek(word.start, true)}
-                            title={`Play from ${formatTime(word.start)}`}
-                          >
-                            {word.word}
-                          </button>
-                        );
-                      })}
-                    </p>
-                  </div>
-
-                  {showEnglish && (
-                    <div className="lyrics-english" lang="en">
-                      {englishPhrases.map((phrase, phraseIndex) => {
-                        const isCurrentPhrase = phraseIndex === activeEnglishIndex;
-                        return (
-                          <button
-                            key={`${segment.id}-english-${phraseIndex}`}
-                            className={`english-phrase ${isCurrentPhrase ? 'english-phrase--active' : ''}`}
-                            onClick={() => seek(phrase.sourceTime ?? phrase.start, true)}
-                            title={`Play the matching French from ${formatTime(phrase.sourceTime ?? phrase.start)}`}
-                          >
-                            {phrase.phrase}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </section>
-              );
-            })}
-          </div>
+          <StudioTranscriptFlow
+            models={studioTranscriptModels}
+            activeIndex={activeSegmentIndex}
+            completedThroughIndex={completedThroughIndex}
+            activeFrenchIndex={activeFrenchIndex}
+            activeEnglishIndex={activeEnglishIndex}
+            activePlaying={playing}
+            showEnglish={showEnglish}
+            activeRef={activeRef}
+            onSeek={seek}
+            onToggleSegment={toggleSegmentPlayback}
+          />
         </section>
       </div>
 
@@ -1753,8 +2313,6 @@ export default function Home() {
               {[0.75, 0.9, 1, 1.1, 1.25].map((value) => <option key={value} value={value}>{value}×</option>)}
             </select>
           </label>
-          <Volume2 />
-          <div className="volume"><span /></div>
         </div>
       </footer>
     </main>
