@@ -3,7 +3,6 @@
 
 import {
   ArrowLeft,
-  ArrowRight,
   BookOpenText,
   ChevronDown,
   ChevronsLeft,
@@ -17,6 +16,7 @@ import {
   RotateCw,
   Search,
   Video,
+  X,
 } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -92,6 +92,7 @@ type YouTubeLesson = {
 
 type YouTubeVideo = {
   id: string;
+  channelId: string;
   title: string;
   uploadDate: string;
   durationSeconds: number;
@@ -102,11 +103,25 @@ type YouTubeVideo = {
   captionKind: string;
 };
 
+type YouTubeChannel = {
+  id: string;
+  slug: string;
+  name: string;
+  handle: string;
+  url: string;
+  description: string;
+  category: string;
+  coverUrl: string;
+  minDurationSeconds: number;
+  videos: YouTubeVideo[];
+};
+
 type AppHistoryState = {
   ecouter?: boolean;
   view?: View;
   index?: number;
   youtubeVideoId?: string;
+  youtubeChannelId?: string;
 };
 
 type Episode = {
@@ -220,9 +235,31 @@ const dictationFeatured: Record<DictationLevel, Episode> = {
     accent: '#9f2d27',
   },
 };
-const youtubeVideos = youtubeCatalog.videos as YouTubeVideo[];
+// During development, hot reload can briefly retain the original one-channel
+// JSON module while this page has already reloaded. Normalize both catalog
+// schemas so a background catalog refresh never takes down the interface.
+const rawYouTubeCatalog = youtubeCatalog as unknown as {
+  channels?: YouTubeChannel[];
+  channel?: Omit<YouTubeChannel, 'slug' | 'category' | 'coverUrl' | 'minDurationSeconds' | 'videos'>;
+  videos?: YouTubeVideo[];
+};
+const youtubeChannels: YouTubeChannel[] = rawYouTubeCatalog.channels ?? (
+  rawYouTubeCatalog.channel
+    ? [{
+        ...rawYouTubeCatalog.channel,
+        slug: 'leo',
+        category: 'Comprehensible French',
+        coverUrl: 'https://i.ytimg.com/vi/iDLP6Hs3FMw/hqdefault.jpg',
+        minDurationSeconds: 0,
+        videos: rawYouTubeCatalog.videos ?? [],
+      }]
+    : []
+);
+const youtubeVideos = youtubeChannels.flatMap((channel) =>
+  channel.videos.map((video) => ({ ...video, channelId: channel.id })),
+);
+const defaultYouTubeChannel = youtubeChannels[0];
 const playableYouTubeVideos = youtubeVideos.filter((video) => video.status === 'ready');
-const youtubeChannel = youtubeCatalog.channel;
 const defaultYouTubeVideo = playableYouTubeVideos[0] ?? youtubeVideos[0];
 
 function episodeDisplayTitle(episode: Pick<Episode, 'source' | 'number' | 'title'>) {
@@ -857,6 +894,7 @@ export default function Home() {
   // embedded iframe for channel videos.
   const audioRef = useRef<HTMLAudioElement>(null);
   const activeRef = useRef<HTMLElement>(null);
+  const youtubePlayerAnchorRef = useRef<HTMLDivElement>(null);
   const youtubeMountRef = useRef<HTMLIFrameElement>(null);
   const youtubeActiveRef = useRef<HTMLElement>(null);
   const youtubeDataCacheRef = useRef(new Map<string, YouTubeLesson>());
@@ -883,6 +921,9 @@ export default function Home() {
   const [showEnglish, setShowEnglish] = useState(true);
   const [followAlong, setFollowAlong] = useState(true);
   const [notice, setNotice] = useState('');
+  const [selectedYouTubeChannelId, setSelectedYouTubeChannelId] = useState(
+    defaultYouTubeChannel.id,
+  );
   const [selectedYouTubeVideoId, setSelectedYouTubeVideoId] = useState(
     defaultYouTubeVideo.id,
   );
@@ -895,11 +936,23 @@ export default function Home() {
   const [youtubeReady, setYoutubeReady] = useState(false);
   const [youtubePlaying, setYoutubePlaying] = useState(false);
   const [showYoutubeVideo, setShowYoutubeVideo] = useState(true);
+  const [youtubeMiniPlayerEnabled, setYoutubeMiniPlayerEnabled] = useState(true);
+  const [youtubePlayerPastViewport, setYoutubePlayerPastViewport] = useState(false);
   const [youtubeTranscriptBrowsing, setYoutubeTranscriptBrowsing] = useState(false);
   const [youtubeQuery, setYoutubeQuery] = useState('');
   const [youtubeOrder, setYoutubeOrder] = useState<'newest' | 'oldest'>('newest');
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all');
 
+  const selectedYouTubeChannel = useMemo(
+    () =>
+      youtubeChannels.find((channel) => channel.id === selectedYouTubeChannelId) ??
+      defaultYouTubeChannel,
+    [selectedYouTubeChannelId],
+  );
+  const selectedYouTubeChannelVideos = useMemo(
+    () => playableYouTubeVideos.filter((video) => video.channelId === selectedYouTubeChannel.id),
+    [selectedYouTubeChannel.id],
+  );
   const selectedYouTubeVideo = useMemo(
     () =>
       youtubeVideos.find((video) => video.id === selectedYouTubeVideoId) ??
@@ -910,6 +963,11 @@ export default function Home() {
     () => youtubeData?.video.id === selectedYouTubeVideo.id ? youtubeData : null,
     [selectedYouTubeVideo, youtubeData],
   );
+  const youtubePlayerMinimized =
+    view === 'youtube' &&
+    showYoutubeVideo &&
+    youtubeMiniPlayerEnabled &&
+    youtubePlayerPastViewport;
   const youtubeTranscriptModels = useMemo<TranscriptRowModel[]>(
     () => (selectedYouTubeData?.segments ?? []).map((segment) => ({
       segment,
@@ -923,7 +981,7 @@ export default function Home() {
   // Back, Forward, and the Mac trackpad back gesture behave like normal pages.
   const navigateToView = useCallback((
     nextView: View,
-    options?: { youtubeVideoId?: string },
+    options?: { youtubeVideoId?: string; youtubeChannelId?: string },
   ) => {
     const nextIndex = historyIndexRef.current + 1;
     const nextState: AppHistoryState = {
@@ -933,6 +991,12 @@ export default function Home() {
     };
     if (nextView === 'youtube' && options?.youtubeVideoId) {
       nextState.youtubeVideoId = options.youtubeVideoId;
+    }
+    if (
+      (nextView === 'youtube-channel' || nextView === 'youtube') &&
+      options?.youtubeChannelId
+    ) {
+      nextState.youtubeChannelId = options.youtubeChannelId;
     }
     window.history.pushState(
       nextState,
@@ -975,9 +1039,15 @@ export default function Home() {
       const restoredVideo = restoredView === 'youtube'
         ? youtubeVideos.find((video) => video.id === initial.youtubeVideoId) ?? defaultYouTubeVideo
         : null;
+      const restoredChannel = restoredVideo
+        ? youtubeChannels.find((channel) => channel.id === restoredVideo.channelId) ?? defaultYouTubeChannel
+        : restoredView === 'youtube-channel'
+          ? youtubeChannels.find((channel) => channel.id === initial.youtubeChannelId) ?? defaultYouTubeChannel
+          : null;
       if (
         restoredView !== initial.view ||
-        (restoredVideo && restoredVideo.id !== initial.youtubeVideoId)
+        (restoredVideo && restoredVideo.id !== initial.youtubeVideoId) ||
+        (restoredChannel && restoredChannel.id !== initial.youtubeChannelId)
       ) {
         window.history.replaceState(
           {
@@ -985,12 +1055,14 @@ export default function Home() {
             view: restoredView,
             index: historyIndexRef.current,
             ...(restoredVideo ? { youtubeVideoId: restoredVideo.id } : {}),
+            ...(restoredChannel ? { youtubeChannelId: restoredChannel.id } : {}),
           },
           '',
           window.location.href,
         );
       }
       queueMicrotask(() => {
+        if (restoredChannel) setSelectedYouTubeChannelId(restoredChannel.id);
         if (restoredVideo) {
           const cached = youtubeDataCacheRef.current.get(restoredVideo.id);
           setSelectedYouTubeVideoId(restoredVideo.id);
@@ -1016,6 +1088,7 @@ export default function Home() {
         const restoredVideo = youtubeVideos.find(
           (video) => video.id === state.youtubeVideoId,
         ) ?? defaultYouTubeVideo;
+        setSelectedYouTubeChannelId(restoredVideo.channelId);
         const cached = youtubeDataCacheRef.current.get(restoredVideo.id);
         setSelectedYouTubeVideoId(restoredVideo.id);
         setYoutubeData(cached ?? null);
@@ -1026,7 +1099,24 @@ export default function Home() {
         setYoutubeTranscriptBrowsing(false);
         if (state.youtubeVideoId !== restoredVideo.id) {
           window.history.replaceState(
-            { ...state, youtubeVideoId: restoredVideo.id },
+            {
+              ...state,
+              youtubeVideoId: restoredVideo.id,
+              youtubeChannelId: restoredVideo.channelId,
+            },
+            '',
+            window.location.href,
+          );
+        }
+      } else if (state.view === 'youtube-channel') {
+        const restoredChannel = youtubeChannels.find(
+          (channel) => channel.id === state.youtubeChannelId,
+        ) ?? defaultYouTubeChannel;
+        setSelectedYouTubeChannelId(restoredChannel.id);
+        setYoutubeQuery('');
+        if (state.youtubeChannelId !== restoredChannel.id) {
+          window.history.replaceState(
+            { ...state, youtubeChannelId: restoredChannel.id },
             '',
             window.location.href,
           );
@@ -1274,6 +1364,25 @@ export default function Home() {
     };
   }, [view]);
 
+  useEffect(() => {
+    const anchor = youtubePlayerAnchorRef.current;
+    if (view !== 'youtube' || !showYoutubeVideo || !anchor) {
+      setYoutubePlayerPastViewport(false);
+      return;
+    }
+
+    // Keep the same iframe alive while its original slot scrolls away. This
+    // preserves playback position and turns it into a small corner player only
+    // after the learner has moved below the full-size video.
+    const observer = new IntersectionObserver(([entry]) => {
+      const hasScrolledBelowPlayer = entry.boundingClientRect.bottom < 0;
+      setYoutubePlayerPastViewport(!entry.isIntersecting && hasScrolledBelowPlayer);
+    }, { threshold: 0.01 });
+
+    observer.observe(anchor);
+    return () => observer.disconnect();
+  }, [selectedYouTubeVideo.id, showYoutubeVideo, view]);
+
   const seekYouTube = useCallback((time: number) => {
     setYoutubeTranscriptBrowsing(false);
     setYoutubeTime(time);
@@ -1338,12 +1447,12 @@ export default function Home() {
 
   const filteredYouTubeVideos = useMemo(() => {
     const normalized = youtubeQuery.trim().toLocaleLowerCase('fr');
-    const matches = youtubeVideos.filter((video) =>
+    const matches = selectedYouTubeChannelVideos.filter((video) =>
       !normalized ||
       `${video.title} ${video.uploadDate}`.toLocaleLowerCase('fr').includes(normalized),
     );
     return youtubeOrder === 'newest' ? matches : [...matches].reverse();
-  }, [youtubeOrder, youtubeQuery]);
+  }, [selectedYouTubeChannelVideos, youtubeOrder, youtubeQuery]);
 
   const prepareYouTubeVideo = useCallback((video: YouTubeVideo) => {
     // All entry paths—thumbnail click, previous, and next—reset the same state
@@ -1352,6 +1461,7 @@ export default function Home() {
       setNotice('This video does not currently provide a usable French transcript.');
       return false;
     }
+    setSelectedYouTubeChannelId(video.channelId);
     setSelectedYouTubeVideoId(video.id);
     const cached = youtubeDataCacheRef.current.get(video.id);
     setYoutubeData(cached ?? null);
@@ -1367,7 +1477,10 @@ export default function Home() {
 
   const openYouTubeVideo = useCallback((video: YouTubeVideo) => {
     if (!prepareYouTubeVideo(video)) return;
-    navigateToView('youtube', { youtubeVideoId: video.id });
+    navigateToView('youtube', {
+      youtubeVideoId: video.id,
+      youtubeChannelId: video.channelId,
+    });
     window.scrollTo({ top: 0 });
   }, [navigateToView, prepareYouTubeVideo]);
 
@@ -1381,6 +1494,7 @@ export default function Home() {
         view: 'youtube',
         index: historyIndexRef.current,
         youtubeVideoId: video.id,
+        youtubeChannelId: video.channelId,
       },
       '',
       window.location.href,
@@ -1395,14 +1509,17 @@ export default function Home() {
     });
   }, [loadYouTubeLesson]);
 
-  const selectedYouTubeVideoIndex = playableYouTubeVideos.findIndex(
+  const playableSelectedYouTubeVideos = selectedYouTubeChannelVideos.filter(
+    (video) => video.status === 'ready',
+  );
+  const selectedYouTubeVideoIndex = playableSelectedYouTubeVideos.findIndex(
     (video) => video.id === selectedYouTubeVideo.id,
   );
   const previousYouTubeVideo = selectedYouTubeVideoIndex >= 0
-    ? playableYouTubeVideos[selectedYouTubeVideoIndex + 1]
+    ? playableSelectedYouTubeVideos[selectedYouTubeVideoIndex + 1]
     : undefined;
   const nextYouTubeVideo = selectedYouTubeVideoIndex > 0
-    ? playableYouTubeVideos[selectedYouTubeVideoIndex - 1]
+    ? playableSelectedYouTubeVideos[selectedYouTubeVideoIndex - 1]
     : undefined;
 
   useEffect(() => {
@@ -1662,7 +1779,6 @@ export default function Home() {
                 <span className="source-card__copy">
                   <small>Podcast · Intermediate</small>
                   <strong>InnerFrench</strong>
-                  <i>Explore episodes <ArrowRight /></i>
                 </span>
               </button>
             )}
@@ -1672,7 +1788,6 @@ export default function Home() {
                 <span className="source-card__copy">
                   <small>Dictation · Beginner</small>
                   <strong lang="zh-Hans">循序渐进 · Beginner</strong>
-                  <i>Start practising <ArrowRight /></i>
                 </span>
               </button>
             )}
@@ -1682,7 +1797,6 @@ export default function Home() {
                 <span className="source-card__copy">
                   <small>Dictation · Advanced</small>
                   <strong lang="zh-Hans">循序渐进 · Advanced</strong>
-                  <i>Challenge yourself <ArrowRight /></i>
                 </span>
               </button>
             )}
@@ -1692,45 +1806,26 @@ export default function Home() {
             <section aria-labelledby="source-youtube-title">
               <h2 className="sr-only" id="source-youtube-title">YouTube channels</h2>
               <div className="source-channel-grid">
-                <button
-                  type="button"
-                  className="source-channel-card"
-                  aria-label="Browse videos from Leo French Teacher"
-                  onClick={() => navigateToView('youtube-channel')}
-                >
-                  <img src={defaultYouTubeVideo.thumbnailUrl} alt="" loading="eager" />
-                  <span className="source-channel-card__copy">
-                    <small>Comprehensible French</small>
-                    <strong>Leo French Teacher</strong>
-                    <i>Browse videos <ArrowRight /></i>
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  className="source-channel-card is-coming"
-                  aria-label="Easy French videos, coming soon"
-                  disabled
-                >
-                  <img src="/images/easy-french-banner.webp" alt="" loading="eager" />
-                  <span className="source-channel-card__copy">
-                    <small>Street French</small>
-                    <strong>Easy French</strong>
-                    <i>Coming soon</i>
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  className="source-channel-card is-coming"
-                  aria-label="Piece of French videos, coming soon"
-                  disabled
-                >
-                  <img src="/images/piece-of-french-banner.webp" alt="" loading="eager" />
-                  <span className="source-channel-card__copy">
-                    <small>French immersion</small>
-                    <strong>Piece of French</strong>
-                    <i>Coming soon</i>
-                  </span>
-                </button>
+                {youtubeChannels.map((channel) => (
+                  <button
+                    type="button"
+                    className="source-channel-card"
+                    key={channel.id}
+                    aria-label={`Browse videos from ${channel.name}`}
+                    onClick={() => {
+                      setSelectedYouTubeChannelId(channel.id);
+                      setYoutubeQuery('');
+                      setYoutubeOrder('newest');
+                      navigateToView('youtube-channel', { youtubeChannelId: channel.id });
+                    }}
+                  >
+                    <img src={channel.coverUrl} alt="" loading="eager" />
+                    <span className="source-channel-card__copy">
+                      <small>{channel.category}</small>
+                      <strong>{channel.name}</strong>
+                    </span>
+                  </button>
+                ))}
               </div>
             </section>
           )}
@@ -1743,9 +1838,20 @@ export default function Home() {
     return (
       <main className="youtube-channel-page">
         <div className="youtube-channel-shell">
+        <header className="youtube-channel-masthead">
+          <button className="brand" onClick={() => backToView('sources')} aria-label="Back to all sources">
+            <span className="brand-wordmark">Écouter<em aria-hidden="true">!</em></span>
+          </button>
+          <button className="source-back" onClick={() => backToView('sources')}>
+            <ArrowLeft /> All channels
+          </button>
+        </header>
         <section className="youtube-channel-videos" aria-labelledby="videos-title">
           <div className="youtube-channel-videos__heading">
-            <h1 id="videos-title">Videos</h1>
+            <div>
+              <span className="section-label">{selectedYouTubeChannel.name.toUpperCase()}</span>
+              <h1 id="videos-title">Videos</h1>
+            </div>
             <span aria-live="polite">
               {filteredYouTubeVideos.length} {filteredYouTubeVideos.length === 1 ? 'video' : 'videos'}
             </span>
@@ -1759,7 +1865,7 @@ export default function Home() {
                 value={youtubeQuery}
                 onChange={(event) => setYoutubeQuery(event.target.value)}
                 placeholder="Search videos"
-                aria-label="Search Leo French Teacher videos"
+                aria-label={`Search ${selectedYouTubeChannel.name} videos`}
               />
             </label>
             <label className="select-field">
@@ -1776,67 +1882,38 @@ export default function Home() {
           </search>
 
           <div className="youtube-channel-video-grid">
-            {filteredYouTubeVideos.map((video, index) => {
-              const available = video.status === 'ready';
-              return (
+            {filteredYouTubeVideos.map((video, index) => (
                 <article
                   className="youtube-channel-video"
                   key={video.id}
                 >
-                  {available ? (
-                    <button
-                      type="button"
-                      className="youtube-channel-video__thumb"
-                      onClick={() => openYouTubeVideo(video)}
-                      onMouseEnter={() => prefetchYouTubeVideo(video)}
-                      onFocus={() => prefetchYouTubeVideo(video)}
-                      aria-label={`Watch and practise ${video.title}`}
-                    >
-                      <img
-                        src={video.thumbnailUrl}
-                        alt=""
-                        loading={index < 6 ? 'eager' : 'lazy'}
-                      />
-                      <time dateTime={`PT${video.durationSeconds}S`}>
-                        {formatTime(video.durationSeconds)}
-                      </time>
-                    </button>
-                  ) : (
-                    <a
-                      className="youtube-channel-video__thumb"
-                      href={video.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      aria-label={`${video.title}: transcript unavailable; watch on YouTube`}
-                    >
-                      <img
-                        src={video.thumbnailUrl}
-                        alt=""
-                        loading={index < 6 ? 'eager' : 'lazy'}
-                      />
-                      <time dateTime={`PT${video.durationSeconds}S`}>
-                        {formatTime(video.durationSeconds)}
-                      </time>
-                    </a>
-                  )}
+                  <button
+                    type="button"
+                    className="youtube-channel-video__thumb"
+                    onClick={() => openYouTubeVideo(video)}
+                    onMouseEnter={() => prefetchYouTubeVideo(video)}
+                    onFocus={() => prefetchYouTubeVideo(video)}
+                    aria-label={`Watch and practise ${video.title}`}
+                  >
+                    <img
+                      src={video.thumbnailUrl}
+                      alt=""
+                      loading={index < 6 ? 'eager' : 'lazy'}
+                    />
+                    <time dateTime={`PT${video.durationSeconds}S`}>
+                      {formatTime(video.durationSeconds)}
+                    </time>
+                  </button>
                   <div className="youtube-channel-video__copy">
                     <h2 className="youtube-channel-video__title">{video.title}</h2>
                     <span className="youtube-channel-video__meta">
                       <time className="youtube-channel-video__date" dateTime={video.uploadDate}>
                         {displayDate(video.uploadDate)}
                       </time>
-                      <span className={`youtube-channel-video__caption${available ? '' : ' is-unavailable'}`}>
-                        {available
-                          ? video.captionKind === 'auto'
-                            ? 'Auto-captions'
-                            : 'Captions'
-                          : 'Unavailable'}
-                      </span>
                     </span>
                   </div>
                 </article>
-              );
-            })}
+              ))}
           </div>
 
           {filteredYouTubeVideos.length === 0 && (
@@ -1872,7 +1949,7 @@ export default function Home() {
                 <span className="section-label">VIDEO LESSON</span>
                 <h1 id="youtube-title">{selectedYouTubeVideo.title}</h1>
                 <p>
-                  {youtubeChannel.name} · {formatTime(selectedYouTubeVideo.durationSeconds)} ·{' '}
+                  {selectedYouTubeChannel.name} · {formatTime(selectedYouTubeVideo.durationSeconds)} ·{' '}
                   {displayDate(selectedYouTubeVideo.uploadDate)}
                 </p>
               </div>
@@ -1903,48 +1980,81 @@ export default function Home() {
                   <Video /> Video
                   <Switch aria-label="Show video" checked={showYoutubeVideo} onCheckedChange={setShowYoutubeVideo} />
                 </div>
+                <div className="youtube-option">
+                  Mini player
+                  <Switch
+                    aria-label="Use mini video player while reading"
+                    checked={youtubeMiniPlayerEnabled}
+                    disabled={!showYoutubeVideo}
+                    onCheckedChange={setYoutubeMiniPlayerEnabled}
+                  />
+                </div>
               </div>
             </div>
 
-            <div className={`youtube-player-shell ${showYoutubeVideo ? '' : 'is-audio-only'}`}>
-              <div className="youtube-player" aria-label="YouTube video player">
-                <iframe
-                  key={selectedYouTubeVideo.id}
-                  ref={youtubeMountRef}
-                  id="ecouter-youtube-player"
-                  title={selectedYouTubeVideo.title}
-                  src={`https://www.youtube.com/embed/${selectedYouTubeVideo.id}?enablejsapi=1&playsinline=1&rel=0&modestbranding=1&cc_load_policy=0`}
-                  loading="eager"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                  allowFullScreen
-                  onLoad={() => {
-                    connectYouTubePlayer();
-                  }}
-                />
-              </div>
-              {!showYoutubeVideo && (
-                <div className="youtube-audio-player">
+            <div
+              ref={youtubePlayerAnchorRef}
+              className={`youtube-player-anchor ${showYoutubeVideo ? '' : 'is-audio-only'}`}
+            >
+              <div className={`youtube-player-shell ${showYoutubeVideo ? '' : 'is-audio-only'} ${youtubePlayerMinimized ? 'is-minimized' : ''}`}>
+                {youtubePlayerMinimized && (
                   <button
                     type="button"
-                    onClick={toggleYouTubePlayback}
-                    disabled={!youtubeReady}
-                    aria-label={youtubePlaying ? 'Pause video audio' : 'Play video audio'}
+                    className="youtube-mini-player-close"
+                    onClick={() => setYoutubeMiniPlayerEnabled(false)}
+                    aria-label="Close mini video player"
                   >
-                    {youtubePlaying ? <Pause /> : <Play />}
+                    <X />
                   </button>
-                  <div>
-                    <span>AUDIO ONLY</span>
-                    <strong>{youtubeActiveSegment?.french ?? selectedYouTubeVideo.title}</strong>
-                    <progress
-                      aria-label="Video progress"
-                      max={selectedYouTubeVideo.durationSeconds || 1}
-                      value={youtubeTime}
-                    />
-                  </div>
-                  <time>{formatTime(youtubeTime)} / {formatTime(selectedYouTubeVideo.durationSeconds)}</time>
+                )}
+                <div className="youtube-player" aria-label="YouTube video player">
+                  <iframe
+                    key={selectedYouTubeVideo.id}
+                    ref={youtubeMountRef}
+                    id="ecouter-youtube-player"
+                    title={selectedYouTubeVideo.title}
+                    src={`https://www.youtube.com/embed/${selectedYouTubeVideo.id}?enablejsapi=1&playsinline=1&rel=0&modestbranding=1&cc_load_policy=0`}
+                    loading="eager"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    allowFullScreen
+                    onLoad={() => {
+                      connectYouTubePlayer();
+                    }}
+                  />
                 </div>
-              )}
+                {!showYoutubeVideo && (
+                  <div className="youtube-audio-player">
+                    <button
+                      type="button"
+                      onClick={toggleYouTubePlayback}
+                      disabled={!youtubeReady}
+                      aria-label={youtubePlaying ? 'Pause video audio' : 'Play video audio'}
+                    >
+                      {youtubePlaying ? <Pause /> : <Play />}
+                    </button>
+                    <div>
+                      <span>AUDIO ONLY</span>
+                      <strong>{youtubeActiveSegment?.french ?? selectedYouTubeVideo.title}</strong>
+                      <progress
+                        aria-label="Video progress"
+                        max={selectedYouTubeVideo.durationSeconds || 1}
+                        value={youtubeTime}
+                      />
+                    </div>
+                    <time>{formatTime(youtubeTime)} / {formatTime(selectedYouTubeVideo.durationSeconds)}</time>
+                  </div>
+                )}
+              </div>
             </div>
+            {youtubePlayerPastViewport && showYoutubeVideo && !youtubeMiniPlayerEnabled && (
+              <button
+                type="button"
+                className="youtube-mini-player-restore"
+                onClick={() => setYoutubeMiniPlayerEnabled(true)}
+              >
+                <Video /> Show mini video
+              </button>
+            )}
 
             <div className="youtube-transcript-frame">
               <div className="youtube-columns-heading">
@@ -1967,7 +2077,13 @@ export default function Home() {
               {youtubeTranscriptBrowsing && youtubeActiveSegment && (
                 <button
                   type="button"
-                  className="youtube-return-current"
+                  className={`youtube-return-current ${
+                    youtubePlayerMinimized
+                      ? 'with-mini-player'
+                      : youtubePlayerPastViewport && !youtubeMiniPlayerEnabled
+                        ? 'with-mini-restore'
+                        : ''
+                  }`}
                   onClick={() => setYoutubeTranscriptBrowsing(false)}
                 >
                   Back to current line

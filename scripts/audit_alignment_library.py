@@ -88,53 +88,85 @@ def published_files(audit: Audit) -> list[tuple[str, Path]]:
     )
     youtube_catalog_path = PROJECT_ROOT / "data/youtube-catalog-source.json"
     youtube_catalog = json.loads(youtube_catalog_path.read_text(encoding="utf-8"))
-    videos = youtube_catalog.get("videos", [])
+    channels = youtube_catalog.get("channels", [])
+    if not isinstance(channels, list) or not channels:
+        audit.error(youtube_catalog_path, None, "YouTube catalog has no channels")
+        return files
     seen_ids: set[str] = set()
-    seen_positions: set[int] = set()
     expected_paths: set[Path] = set()
-    for expected_position, video in enumerate(videos, start=1):
-        video_id = str(video.get("id", ""))
-        position = video.get("position")
-        if not video_id or video_id in seen_ids:
-            audit.error(youtube_catalog_path, None, f"duplicate or empty video id {video_id!r}")
-        seen_ids.add(video_id)
-        if not isinstance(position, int) or position in seen_positions:
-            audit.error(youtube_catalog_path, None, f"duplicate or invalid position for {video_id}")
-        seen_positions.add(position)
-        if position != expected_position:
-            audit.error(
-                youtube_catalog_path,
-                None,
-                f"video {video_id} position {position} != catalog order {expected_position}",
-            )
-
-        status = str(video.get("status", ""))
-        data_path = video.get("dataPath")
-        if status != "ready":
-            if not video.get("unavailableReason"):
+    seen_channel_ids: set[str] = set()
+    seen_slugs: set[str] = set()
+    for channel in channels:
+        channel_id = str(channel.get("id", ""))
+        slug = str(channel.get("slug", ""))
+        if not channel_id or channel_id in seen_channel_ids:
+            audit.error(youtube_catalog_path, None, f"duplicate or empty channel id {channel_id!r}")
+        if not slug or slug in seen_slugs or not re.fullmatch(r"[a-z0-9-]+", slug):
+            audit.error(youtube_catalog_path, None, f"duplicate or invalid channel slug {slug!r}")
+        seen_channel_ids.add(channel_id)
+        seen_slugs.add(slug)
+        videos = channel.get("videos", [])
+        seen_positions: set[int] = set()
+        minimum_duration = int(channel.get("minDurationSeconds") or 0)
+        for expected_position, video in enumerate(videos, start=1):
+            video_id = str(video.get("id", ""))
+            position = video.get("position")
+            if not video_id or video_id in seen_ids:
+                audit.error(youtube_catalog_path, None, f"duplicate or empty video id {video_id!r}")
+            seen_ids.add(video_id)
+            if video.get("channelId") != channel_id:
                 audit.error(
                     youtube_catalog_path,
                     None,
-                    f"unavailable video {video_id} lacks an explanation",
+                    f"video {video_id} does not belong to channel {channel_id}",
                 )
-            continue
-        if not isinstance(data_path, str) or not data_path.startswith("/data/youtube/"):
-            audit.error(youtube_catalog_path, None, f"video {video_id} has an invalid dataPath")
-            continue
-        path = PROJECT_ROOT / "public" / data_path.removeprefix("/")
-        expected_paths.add(path)
-        if not path.is_file():
-            audit.error(youtube_catalog_path, None, f"video {video_id} data file is missing")
-            continue
-        if path.stem != video_id:
-            audit.error(youtube_catalog_path, None, f"video {video_id} dataPath filename differs")
-        document = json.loads(path.read_text(encoding="utf-8"))
-        if document.get("video", {}).get("durationSeconds") != video.get("durationSeconds"):
-            audit.error(youtube_catalog_path, None, f"video {video_id} duration differs from its data file")
-        files.append(("youtube", path))
+            if not isinstance(position, int) or position in seen_positions:
+                audit.error(youtube_catalog_path, None, f"duplicate or invalid position for {video_id}")
+            seen_positions.add(position)
+            if position != expected_position:
+                audit.error(
+                    youtube_catalog_path,
+                    None,
+                    f"video {video_id} position {position} != catalog order {expected_position}",
+                )
+            duration = int(video.get("durationSeconds") or 0)
+            if minimum_duration and duration <= minimum_duration:
+                audit.error(
+                    youtube_catalog_path,
+                    None,
+                    f"video {video_id} violates the channel duration filter",
+                )
 
-    youtube_root = PROJECT_ROOT / "public/data/youtube/leo"
-    actual_paths = set(youtube_root.glob("*.json")) if youtube_root.exists() else set()
+            status = str(video.get("status", ""))
+            data_path = video.get("dataPath")
+            if status != "ready":
+                if not video.get("unavailableReason"):
+                    audit.error(
+                        youtube_catalog_path,
+                        None,
+                        f"unavailable video {video_id} lacks an explanation",
+                    )
+                continue
+            expected_prefix = f"/data/youtube/{slug}/"
+            if not isinstance(data_path, str) or not data_path.startswith(expected_prefix):
+                audit.error(youtube_catalog_path, None, f"video {video_id} has an invalid dataPath")
+                continue
+            path = PROJECT_ROOT / "public" / data_path.removeprefix("/")
+            expected_paths.add(path)
+            if not path.is_file():
+                audit.error(youtube_catalog_path, None, f"video {video_id} data file is missing")
+                continue
+            if path.stem != video_id:
+                audit.error(youtube_catalog_path, None, f"video {video_id} dataPath filename differs")
+            document = json.loads(path.read_text(encoding="utf-8"))
+            if document.get("video", {}).get("durationSeconds") != duration:
+                audit.error(youtube_catalog_path, None, f"video {video_id} duration differs from its data file")
+            if document.get("video", {}).get("channel") != channel.get("name"):
+                audit.error(youtube_catalog_path, None, f"video {video_id} channel name differs")
+            files.append(("youtube", path))
+
+    youtube_root = PROJECT_ROOT / "public/data/youtube"
+    actual_paths = set(youtube_root.glob("*/*.json")) if youtube_root.exists() else set()
     for path in sorted(actual_paths - expected_paths):
         audit.error(path, None, "YouTube lesson is not listed in the catalog")
     return files

@@ -10,15 +10,17 @@ and keeps both sides synchronized with the audio timeline.
 - Choose between InnerFrench, 126 beginner dictations, and 102 advanced dictations.
 - Browse the complete 199-episode InnerFrench library with original cover artwork.
 - Browse all 228 locally downloaded `循序渐进法语听写` lessons by level.
-- Browse the Leo French Teacher channel and every currently usable captioned
-  video without downloading or rehosting video files.
+- Browse captioned lessons from Leo French Teacher, Adeline Talks, and Gaspard
+  Français without downloading or rehosting video files. Adeline's catalog is
+  intentionally limited to videos longer than 10 minutes.
 - Search by title or episode number and filter by InnerFrench-style themes.
 - Read French and English side by side in aligned paragraphs.
 - Click a French word or English phrase to continue playback from that point.
 - Follow synchronized highlighting in both languages while the audio plays.
 - Control playback, seeking, speed, and adjacent episodes or videos from the player.
 - Let the transcript follow playback, or scroll away freely and return to the
-  current line when wanted.
+  current line when wanted; the YouTube player moves into a compact lower-right
+  window while its full-size position is above the viewport.
 - Use real browser history, including the Mac two-finger back gesture, to move
   from player to collection to the home screen.
 - Keep listening progress and display preferences locally in the browser.
@@ -111,14 +113,19 @@ the audio, and finally rebuilds the English-to-French word map. Keep this order:
 the waveform pass intentionally refreshes part of the alignment metadata, and
 the global audio and bilingual passes restore the finished publishing state.
 
-## Refreshing the Leo French Teacher library
+## Refreshing the YouTube channel libraries
 
 The library embeds each creator-hosted YouTube video and downloads only public
-French caption data. It never stores the video binary. Refresh the channel
-inventory, caption cache, translations, and mappings with:
+French caption data. It never stores the video binary. Each channel uses the
+same importer and player schema; its public metadata and duration policy live
+in the `CHANNELS` configuration near the top of
+`scripts/import_youtube_channel.py`. Refresh inventories, caption caches,
+translations, and mappings with:
 
 ```bash
-.venv/bin/python scripts/import_youtube_channel.py --refresh --retry-unavailable
+.venv/bin/python scripts/import_youtube_channel.py --channel leo --refresh --retry-unavailable
+.venv/bin/python scripts/import_youtube_channel.py --channel adeline --refresh --retry-unavailable
+.venv/bin/python scripts/import_youtube_channel.py --channel gaspard --refresh --retry-unavailable
 .venv/bin/python scripts/audit_alignment_library.py
 ```
 
@@ -130,8 +137,12 @@ the checked-in inventory and cached/generated files, run:
 
 ```bash
 .venv/bin/python scripts/import_youtube_channel.py \
+  --channel leo \
   --offline-catalog data/youtube-catalog-source.json
 ```
+
+Restart the local development server after an import so its static-file index
+includes any newly created transcript files.
 
 `scripts/import_youtube_prototype.py` is the lower-level converter used by the
 channel importer and remains useful for inspecting a single caption track.
@@ -195,4 +206,4 @@ publish, redistribute, or commercially reuse those materials without permission.
 
 This project is an independent learning interface and is not affiliated with
 or endorsed by InnerFrench, 每日法语听力, the dictation publisher, YouTube, or
-Léo French Teacher.
+any featured YouTube creator.
